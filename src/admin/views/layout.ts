@@ -71,8 +71,8 @@ const NAV_SECTIONS: NavSection[] = [
   {
     title: "Pantallas KDS",
     items: [
-      { id: "kds-oculta", label: "Cocina Oculta", href: "/cocina/oculta", icon: "flame", external: true, badge: "Plus" },
       { id: "kds-local", label: "Cocina Local", href: "/cocina/local", icon: "store", external: true, badge: "Plus" },
+      { id: "kds-oculta", label: "Cocina Oculta", href: "/cocina/oculta", icon: "flame", external: true, badge: "Plus" },
     ],
   },
 ];
@@ -175,8 +175,8 @@ export function renderAdminLayout(opts: {
   }).join("");
 
   const systemItems: string[] = [];
-  if (can(SETTINGS_ITEM.id)) systemItems.push(renderItem(SETTINGS_ITEM, true));
   if (can(USERS_ITEM.id)) systemItems.push(renderItem(USERS_ITEM, true));
+  if (can(SETTINGS_ITEM.id)) systemItems.push(renderItem(SETTINGS_ITEM, true));
   const systemSectionHtml =
     systemItems.length > 0
       ? `<div class="mt-2 pt-2 border-t border-stone-800/80 space-y-0.5">${systemItems.join("")}</div>`
