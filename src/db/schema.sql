@@ -119,6 +119,10 @@ CREATE TABLE IF NOT EXISTS orders (
   items_json TEXT NOT NULL,
   total INTEGER NOT NULL,
   delivery_type TEXT NOT NULL,
+  kitchen_station TEXT NOT NULL DEFAULT 'cocina_oculta',
+  table_id TEXT,
+  table_name TEXT,
+  source TEXT NOT NULL DEFAULT 'bot',
   address TEXT,
   notes TEXT,
   status TEXT NOT NULL DEFAULT 'nuevo',
@@ -127,6 +131,9 @@ CREATE TABLE IF NOT EXISTS orders (
 
 CREATE INDEX IF NOT EXISTS idx_orders_status
   ON orders(status, created_at);
+
+CREATE INDEX IF NOT EXISTS idx_orders_kitchen_status
+  ON orders(kitchen_station, status, created_at);
 
 CREATE TABLE IF NOT EXISTS followup_sends (
   conversation_id TEXT NOT NULL,

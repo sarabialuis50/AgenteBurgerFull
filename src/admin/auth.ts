@@ -51,6 +51,15 @@ async function verifySessionToken(
   return timingSafeEqual(expected, parts[1]);
 }
 
+export async function isAdminAuthenticated(c: Context<{ Bindings: Env }>): Promise<boolean> {
+  const pass = c.env.DASHBOARD_PASSWORD;
+  if (!pass) return false;
+  const cookieToken = getCookie(c, SESSION_COOKIE);
+  if (await verifySessionToken(cookieToken, pass)) return true;
+  const authHeader = c.req.header("Authorization");
+  return checkBasicCredentials(authHeader, pass);
+}
+
 export function adminAuthMiddleware(): MiddlewareHandler<{ Bindings: Env }> {
   return async (c, next) => {
     const pass = c.env.DASHBOARD_PASSWORD;

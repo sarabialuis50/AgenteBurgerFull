@@ -1,5 +1,13 @@
 import { Db } from "./client";
 
+export type KitchenStation = "cocina_oculta" | "cocina_local";
+export type OrderDeliveryType = "domicilio" | "mesa" | "recoger";
+export type OrderSource = "bot" | "qr_mesa" | "mesero";
+
+export function resolveKitchenStation(deliveryType: OrderDeliveryType): KitchenStation {
+  return deliveryType === "domicilio" ? "cocina_oculta" : "cocina_local";
+}
+
 export interface OrderItemStored {
   menuItemId: string;
   name: string;
@@ -17,6 +25,10 @@ export interface OrderRow {
   items_json: string;
   total: number;
   delivery_type: string;
+  kitchen_station: string;
+  table_id: string | null;
+  table_name: string | null;
+  source: string;
   address: string | null;
   notes: string | null;
   status: string;
@@ -32,14 +44,24 @@ export class OrdersRepo {
     customerPhone?: string | null;
     items: OrderItemStored[];
     total: number;
-    deliveryType: "mesa" | "recoger" | "domicilio";
+    deliveryType: OrderDeliveryType;
+    kitchenStation?: KitchenStation;
+    tableId?: string | null;
+    tableName?: string | null;
+    source?: OrderSource;
     address?: string | null;
     notes?: string | null;
   }): Promise<string> {
     const id = crypto.randomUUID();
+    const kitchenStation = input.kitchenStation ?? resolveKitchenStation(input.deliveryType);
+    const source = input.source ?? "bot";
+
     await this.db.run(
-      `INSERT INTO orders (id, conversation_id, customer_name, customer_phone, items_json, total, delivery_type, address, notes, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'nuevo', ?)`,
+      `INSERT INTO orders (
+         id, conversation_id, customer_name, customer_phone,
+         items_json, total, delivery_type, kitchen_station,
+         table_id, table_name, source, address, notes, status, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nuevo', ?)`,
       [
         id,
         input.conversationId ?? null,
@@ -48,6 +70,10 @@ export class OrdersRepo {
         JSON.stringify(input.items),
         input.total,
         input.deliveryType,
+        kitchenStation,
+        input.tableId ?? null,
+        input.tableName?.trim() || null,
+        source,
         input.address?.trim() || null,
         input.notes?.trim() || null,
         Date.now(),
@@ -64,16 +90,29 @@ export class OrdersRepo {
     await this.db.run("UPDATE orders SET status = ? WHERE id = ?", [status, id]);
   }
 
-  async listRecent(limit = 100, status?: string): Promise<OrderRow[]> {
+  async listRecent(limit = 100, status?: string, kitchen?: string): Promise<OrderRow[]> {
+    const clauses: string[] = [];
+    const params: unknown[] = [];
+
     if (status && status !== "all") {
-      return this.db.all<OrderRow>(
-        "SELECT * FROM orders WHERE status = ? ORDER BY created_at DESC LIMIT ?",
-        [status, limit],
-      );
+      clauses.push("status = ?");
+      params.push(status);
     }
+    if (kitchen && kitchen !== "all") {
+      clauses.push("kitchen_station = ?");
+      params.push(kitchen);
+    }
+
+    const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+    params.push(limit);
+
     return this.db.all<OrderRow>(
-      "SELECT * FROM orders ORDER BY created_at DESC LIMIT ?",
-      [limit],
+      `SELECT * FROM orders ${where} ORDER BY created_at DESC LIMIT ?`,
+      params,
     );
+  }
+
+  async listByKitchen(station: KitchenStation, limit = 100, status?: string): Promise<OrderRow[]> {
+    return this.listRecent(limit, status, station);
   }
 }

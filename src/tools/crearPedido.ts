@@ -3,7 +3,15 @@ import { z } from "zod";
 import type { Env } from "../env";
 import { Db } from "../db/client";
 import { MenuRepo } from "../db/menu";
-import { OrdersRepo, type OrderItemStored } from "../db/orders";
+import {
+  OrdersRepo,
+  resolveKitchenStation,
+  type KitchenStation,
+  type OrderDeliveryType,
+  type OrderItemStored,
+  type OrderSource,
+} from "../db/orders";
+import { TablesRepo } from "../db/tables";
 import { PaymentsRepo } from "../db/payments";
 import { loadRestaurantConfig } from "../config";
 import { notifyOwner } from "../notifications/owner";
@@ -23,7 +31,12 @@ export async function createValidatedOrder(
     conversationId?: string | null;
     nombre?: string;
     telefono?: string;
-    tipo: "mesa" | "recoger" | "domicilio";
+    tipo: OrderDeliveryType;
+    mesa?: string;
+    tableId?: string | null;
+    tableName?: string | null;
+    kitchenStation?: KitchenStation;
+    source?: OrderSource;
     direccion?: string;
     notas?: string;
     items: { producto: string; cantidad: number; notas?: string }[];
@@ -74,7 +87,33 @@ export async function createValidatedOrder(
     };
   }
 
+  let resolvedTableId = input.tableId ?? null;
+  let resolvedTableName = input.tableName?.trim() || input.mesa?.trim() || null;
+
+  if (input.tipo === "mesa" || resolvedTableId) {
+    const tablesRepo = new TablesRepo(db);
+    let matchedTable = resolvedTableId ? await tablesRepo.getById(resolvedTableId) : null;
+    if (!matchedTable && resolvedTableName) {
+      const allTables = await tablesRepo.listAll();
+      const target = norm(resolvedTableName);
+      matchedTable =
+        allTables.find((t) => norm(t.name) === target) ??
+        allTables.find((t) => norm(t.name).includes(target)) ??
+        null;
+    }
+    if (matchedTable && matchedTable.status !== "inactiva") {
+      resolvedTableId = matchedTable.id;
+      resolvedTableName = matchedTable.name;
+      if (input.tipo === "mesa") {
+        await tablesRepo.setStatus(matchedTable.id, "ocupada");
+      }
+    }
+  }
+
+  const kitchenStation = input.kitchenStation ?? resolveKitchenStation(input.tipo);
+  const source: OrderSource = input.source ?? "bot";
   const total = resolved.reduce((acc, item) => acc + item.subtotal, 0);
+
   const ordersRepo = new OrdersRepo(db);
   const id = await ordersRepo.create({
     conversationId: input.conversationId ?? null,
@@ -83,6 +122,10 @@ export async function createValidatedOrder(
     items: resolved,
     total,
     deliveryType: input.tipo,
+    kitchenStation,
+    tableId: resolvedTableId,
+    tableName: resolvedTableName,
+    source,
     address: input.direccion,
     notes: input.notas,
   });
@@ -92,13 +135,14 @@ export async function createValidatedOrder(
   await paymentsRepo.ensureDefaults();
   const enabledPayments = await paymentsRepo.listEnabled();
 
+  const stationLabel = kitchenStation === "cocina_local" ? "Cocina Local" : "Cocina Oculta";
   const lines = resolved
     .map((i) => `- ${i.quantity}x ${i.name} ($${i.subtotal})`)
     .join("\n");
   await notifyOwner(
     env,
-    `Nuevo pedido (${input.tipo}) · ${cfg.restaurantName}`,
-    `${lines}\nTotal: $${total} ${cfg.currency}${input.nombre ? `\nCliente: ${input.nombre}` : ""}${input.direccion ? `\nDirección: ${input.direccion}` : ""}`,
+    `Nuevo pedido (${input.tipo} · ${stationLabel}) · ${cfg.restaurantName}`,
+    `${lines}\nTotal: $${total} ${cfg.currency}${resolvedTableName ? `\nMesa: ${resolvedTableName}` : ""}${input.nombre ? `\nCliente: ${input.nombre}` : ""}${input.direccion ? `\nDirección: ${input.direccion}` : ""}`,
   );
 
   return {
@@ -106,6 +150,8 @@ export async function createValidatedOrder(
     pedidoId: id,
     estado: "nuevo",
     tipo: input.tipo,
+    kitchenStation,
+    tableName: resolvedTableName || undefined,
     direccion: input.direccion || undefined,
     items: resolved.map((i) => ({
       producto: i.name,
@@ -122,7 +168,7 @@ export async function createValidatedOrder(
 export function crearPedidoTool(env: Env, getConversationId: () => string | null) {
   return tool({
     description:
-      "Crea un pedido para mesa, recoger o domicilio. Valida disponibilidad en D1 y calcula el total con precios oficiales del menú.",
+      "Crea un pedido para domicilio (Cocina Oculta), en mesa o para recoger (Cocina Local). Valida disponibilidad en D1 y calcula el total con precios oficiales del menú.",
     inputSchema: z.object({
       items: z
         .array(
@@ -133,7 +179,8 @@ export function crearPedidoTool(env: Env, getConversationId: () => string | null
           }),
         )
         .min(1),
-      tipo: z.enum(["mesa", "recoger", "domicilio"]),
+      tipo: z.enum(["domicilio", "mesa", "recoger"]),
+      mesa: z.string().optional().describe("Nombre o número de mesa cuando tipo = mesa (ej. Mesa 4)"),
       direccion: z.string().optional().describe("Obligatoria cuando tipo = domicilio"),
       nombre: z.string().optional().describe("Nombre del cliente"),
       telefono: z.string().optional().describe("Teléfono de contacto"),

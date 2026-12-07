@@ -114,6 +114,27 @@ export function renderSettingsView(cfg: RestaurantConfig, saved = false): string
         </div>
       </div>
 
+      <div class="bg-stone-900 border border-stone-800 rounded-xl p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="md:col-span-2 flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h2 class="text-base font-semibold">Pantallas de Cocina (PINs de acceso)</h2>
+            <p class="text-xs text-stone-400 mt-0.5">Cada cocina accede con su propio PIN sin ver pedidos de la otra sede ni el panel financiero.</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <a href="/cocina/oculta" target="_blank" class="px-2.5 py-1 rounded-lg bg-orange-600/20 border border-orange-500/40 text-orange-300 hover:bg-orange-600/30">Abrir Cocina Oculta ↗</a>
+            <a href="/cocina/local" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-600/30">Abrir Cocina Local ↗</a>
+          </div>
+        </div>
+        <div>
+          <label class="text-xs text-stone-400">PIN Cocina Oculta (Domicilios)</label>
+          <input name="kitchen_oculta_pin" value="${escapeHtml(cfg.kitchenOcultaPin)}" placeholder="1111" class="w-full mt-1 bg-stone-950 border border-stone-700 rounded-lg px-3 py-2 text-sm font-mono" />
+        </div>
+        <div>
+          <label class="text-xs text-stone-400">PIN Cocina del Local (Mesas &amp; Recoger)</label>
+          <input name="kitchen_local_pin" value="${escapeHtml(cfg.kitchenLocalPin)}" placeholder="2222" class="w-full mt-1 bg-stone-950 border border-stone-700 rounded-lg px-3 py-2 text-sm font-mono" />
+        </div>
+      </div>
+
       <div class="flex justify-end">
         <button class="px-5 py-2.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-sm font-semibold text-white">Guardar configuración</button>
       </div>

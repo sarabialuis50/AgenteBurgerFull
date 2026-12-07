@@ -244,7 +244,7 @@ export function renderAgentSettingsView(cfg: RestaurantConfig, saved = false): s
             checked: cfg.superpowers.orders,
             icon: "shopping-bag",
             title: "Tomar pedidos",
-            subtitle: "Arma órdenes para mesa, recoger o domicilio con total exacto.",
+            subtitle: "Arma órdenes para domicilio (Cocina Oculta), en mesa o para recoger (Cocina Local) con total exacto.",
           })}
           ${renderToggleCard({
             name: "power_reservations",

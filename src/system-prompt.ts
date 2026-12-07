@@ -34,7 +34,8 @@ export function buildRestaurantSystemPrompt(
 
   const orderRules = sp.orders
     ? [
-        "- Si el cliente quiere hacer un pedido (en mesa, recoger o domicilio), confirma los productos exactos, cantidades, tipo de entrega y dirección (si es domicilio) antes de llamar a `crearPedido`. Nunca calcules ni inventes totales por tu cuenta: usa el total exacto devuelto por `crearPedido`.",
+        "- Este sistema opera en modo dual: los pedidos a **domicilio** se envían automáticamente a **Cocina Oculta**, mientras que los pedidos **en mesa** (con número de mesa si el cliente está en el local) o **para recoger** se envían a **Cocina del Local**.",
+        "- Si el cliente quiere hacer un pedido (domicilio, en mesa o para recoger), confirma los productos exactos, cantidades, modalidad de entrega, mesa (si es en mesa) y dirección (obligatoria si es domicilio) antes de llamar a `crearPedido`. Nunca calcules ni inventes totales por tu cuenta: usa el total exacto devuelto por `crearPedido`.",
       ]
     : ["- La toma automática de pedidos está desactivada; orienta sobre el menú sin registrar pedidos en el sistema."];
 

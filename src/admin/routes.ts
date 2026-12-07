@@ -28,7 +28,7 @@ import { renderAdminLayout } from "./views/layout";
 import { renderOverviewView } from "./views/overview";
 import { renderConversationsView } from "./views/conversations";
 import { MENU_SHEETJS_HEAD, renderMenuView } from "./views/menu";
-import { renderTablesView } from "./views/tables";
+import { TABLES_QR_HEAD, renderTablesView } from "./views/tables";
 import { renderReservationsView } from "./views/reservations";
 import { renderOrdersView } from "./views/orders";
 import { renderPaymentsView } from "./views/payments";
@@ -39,6 +39,14 @@ import { computeConnectionsStatus, renderConnectionsView } from "./views/connect
 import { renderSettingsView } from "./views/settings";
 import { renderMetricsView } from "./views/metrics";
 import { renderCostsView } from "./views/costs";
+import {
+  askAiConsultant,
+  computeAiAnalytics,
+  normalizeKitchenFilter,
+  normalizePeriod,
+  normalizeTab,
+} from "./aiAnalytics";
+import { AI_ANALYTICS_HEAD, renderAiAnalyticsView } from "./views/aiAnalytics";
 
 export const adminApp = new Hono<{ Bindings: Env }>();
 
@@ -272,13 +280,15 @@ adminApp.get("/mesas", (c) => c.redirect("/admin/tables", 302));
 adminApp.get("/tables", async (c) => {
   const cfg = await loadRestaurantConfig(c.env);
   const tables = await new TablesRepo(new Db(c.env.DB)).listAll();
+  const baseUrl = (c.env.DASHBOARD_BASE_URL?.trim() || new URL(c.req.url).origin).replace(/\/$/, "");
   return c.html(
     renderAdminLayout({
       title: "Mesas",
       activeTab: "tables",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
-      body: renderTablesView(tables),
+      extraHead: TABLES_QR_HEAD,
+      body: renderTablesView(tables, { restaurantName: cfg.restaurantName, baseUrl }),
     }),
   );
 });
@@ -371,15 +381,16 @@ adminApp.post("/reservations/:id/status", async (c) => {
 // ── Pedidos ──────────────────────────────────────────────────────────────────
 adminApp.get("/orders", async (c) => {
   const status = c.req.query("status") || "all";
+  const kitchen = c.req.query("kitchen") || "all";
   const cfg = await loadRestaurantConfig(c.env);
-  const rows = await new OrdersRepo(new Db(c.env.DB)).listRecent(100, status);
+  const rows = await new OrdersRepo(new Db(c.env.DB)).listRecent(100, status, kitchen);
   return c.html(
     renderAdminLayout({
       title: "Pedidos",
       activeTab: "orders",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
-      body: renderOrdersView(rows, status, cfg.currency),
+      body: renderOrdersView(rows, status, cfg.currency, kitchen),
     }),
   );
 });
@@ -830,6 +841,8 @@ adminApp.post("/settings", async (c) => {
     [SETTING_KEYS.OPT_OUT_MESSAGE]: String(body.opt_out_message ?? "").trim(),
     [SETTING_KEYS.WA_FREE_MONTHLY_LIMIT]: String(body.wa_free_monthly_limit ?? "1000").trim(),
     [SETTING_KEYS.WA_MSG_COST_USD]: String(body.wa_msg_cost_usd ?? "0.0125").trim(),
+    [SETTING_KEYS.KITCHEN_OCULTA_PIN]: String(body.kitchen_oculta_pin ?? "1111").trim() || "1111",
+    [SETTING_KEYS.KITCHEN_LOCAL_PIN]: String(body.kitchen_local_pin ?? "2222").trim() || "2222",
   });
 
   return c.redirect("/admin/settings?saved=1", 303);
@@ -949,4 +962,50 @@ adminApp.get("/costs", async (c) => {
       body: renderCostsView({ totalUsd30d, totalUsdToday, byModel, whatsapp }),
     }),
   );
+});
+
+// ── Análisis IA (Centro Contable & Gerencial BI) ─────────────────────────────
+adminApp.get("/ai-analytics", async (c) => {
+  const db = new Db(c.env.DB);
+  const cfg = await loadRestaurantConfig(c.env);
+  const period = normalizePeriod(c.req.query("period"));
+  const kitchen = normalizeKitchenFilter(c.req.query("kitchen"));
+  const tab = normalizeTab(c.req.query("tab"));
+  const data = await computeAiAnalytics(db, cfg, period, kitchen);
+
+  return c.html(
+    renderAdminLayout({
+      title: "Análisis IA",
+      activeTab: "ai-analytics",
+      restaurantName: cfg.restaurantName,
+      botActive: cfg.botActive,
+      extraHead: AI_ANALYTICS_HEAD,
+      body: renderAiAnalyticsView(data, tab),
+    }),
+  );
+});
+
+adminApp.post("/ai-analytics/chat", async (c) => {
+  const db = new Db(c.env.DB);
+  const cfg = await loadRestaurantConfig(c.env);
+  const body = await c.req
+    .json<{ message?: string; period?: string; kitchen?: string; history?: { role: string; content: string }[] }>()
+    .catch(() => ({ message: "", period: "all", kitchen: "all", history: [] }));
+
+  const message = String(body.message ?? "").trim();
+  if (!message) {
+    return c.json({ error: "Mensaje vacío" }, 400);
+  }
+
+  const result = await askAiConsultant({
+    env: c.env,
+    db,
+    cfg,
+    message,
+    period: normalizePeriod(body.period),
+    kitchen: normalizeKitchenFilter(body.kitchen),
+    history: Array.isArray(body.history) ? body.history : [],
+  });
+
+  return c.json(result, 200);
 });

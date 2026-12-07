@@ -33,6 +33,8 @@ export interface Env {
   ANTHROPIC_API_KEY?: string;
   GOOGLE_API_KEY?: string;
   DASHBOARD_PASSWORD?: string;
+  KITCHEN_OCULTA_PIN?: string;
+  KITCHEN_LOCAL_PIN?: string;
   OWNER_TELEGRAM_CHAT_ID?: string;
   OWNER_WA_NUMBER?: string;
   OWNER_EMAIL?: string;

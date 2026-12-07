@@ -1,6 +1,18 @@
 import { escapeHtml } from "../../public/privacy";
 import type { RestaurantTableRow, TableStatus } from "../../db/tables";
 
+export const TABLES_QR_HEAD = `<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+  @media print {
+    body > aside, header, .no-print, #tableModal { display: none !important; }
+    body, .md\\:pl-64, main { padding: 0 !important; margin: 0 !important; background: #fff !important; color: #000 !important; }
+    #qrModal { position: static !important; display: flex !important; background: transparent !important; padding: 0 !important; }
+    #qrModalCard { border: 2px solid #000 !important; background: #fff !important; color: #000 !important; box-shadow: none !important; }
+    #qrModalCard * { color: #000 !important; }
+    #qrModalActions { display: none !important; }
+  }
+</style>`;
+
 const TABLE_STATUS_META: Record<
   TableStatus,
   { label: string; dot: string; badgeCls: string; borderStyle: string }
@@ -31,7 +43,12 @@ const TABLE_STATUS_META: Record<
   },
 };
 
-export function renderTablesView(tables: RestaurantTableRow[]): string {
+export function renderTablesView(
+  tables: RestaurantTableRow[],
+  opts?: { restaurantName?: string; baseUrl?: string },
+): string {
+  const restaurantName = opts?.restaurantName || "Restaurante";
+  const baseUrl = (opts?.baseUrl || "").replace(/\/$/, "");
   const zones = [...new Set(tables.map((t) => t.zone))].sort();
   const availableCount = tables.filter((t) => t.status === "disponible").length;
   const occupiedCount = tables.filter((t) => t.status === "ocupada").length;
@@ -99,6 +116,7 @@ export function renderTablesView(tables: RestaurantTableRow[]): string {
                 <option value="inactiva" ${t.status === "inactiva" ? "selected" : ""}>Inactiva</option>
               </select>
             </form>
+            <button type="button" data-qr-id="${escapeHtml(t.id)}" data-qr-name="${escapeHtml(t.name)}" data-qr-zone="${escapeHtml(t.zone)}" onclick="openQrModal(this)" class="text-xs px-2.5 py-1 rounded bg-orange-500/20 hover:bg-orange-500/30 border border-orange-500/40 text-orange-300 font-semibold cursor-pointer">QR Mesa</button>
             <button type="button" data-table="${tableJson}" onclick="openEditTableModal(this)" class="text-xs px-2.5 py-1 rounded bg-stone-800 hover:bg-stone-700 text-stone-200">Editar</button>
             <form method="POST" action="/admin/tables/${encodeURIComponent(t.id)}/delete" onsubmit="return confirm('¿Eliminar esta mesa?')">
               <button class="text-xs px-2.5 py-1 rounded bg-red-900/40 hover:bg-red-800/60 text-red-200">Eliminar</button>
@@ -112,7 +130,10 @@ export function renderTablesView(tables: RestaurantTableRow[]): string {
   return `
     <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
       <div>
-        <h1 class="text-2xl font-bold">Mesas del Restaurante</h1>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-2xl font-bold">Mesas del Restaurante</h1>
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider leading-none bg-orange-500/20 text-orange-300 border border-orange-500/40">Pro</span>
+        </div>
         <p class="text-sm text-stone-400">El agente de IA solo reserva mesas marcadas como <strong class="text-emerald-300">Desocupada / Disponible</strong> y verifica cruces por fecha y hora.</p>
       </div>
       <div class="flex gap-2">
@@ -301,6 +322,73 @@ export function renderTablesView(tables: RestaurantTableRow[]): string {
         const m = document.getElementById("tableModal");
         m.classList.add("hidden"); m.classList.remove("flex");
       }
+
+      const QR_BASE_URL = ${JSON.stringify(baseUrl)};
+      let activeQrUrl = "";
+
+      function openQrModal(btn) {
+        const id = btn.getAttribute("data-qr-id") || "";
+        const name = btn.getAttribute("data-qr-name") || "Mesa";
+        const zone = btn.getAttribute("data-qr-zone") || "";
+        const origin = QR_BASE_URL || window.location.origin;
+        activeQrUrl = origin + "/mesa/" + encodeURIComponent(id);
+
+        document.getElementById("qrTableTitle").textContent = name;
+        document.getElementById("qrTableZone").textContent = zone ? "Zona: " + zone : "";
+        document.getElementById("qrUrlText").textContent = activeQrUrl;
+        document.getElementById("qrOpenLink").setAttribute("href", activeQrUrl);
+
+        const box = document.getElementById("qrSvgBox");
+        if (window.qrcode) {
+          const qr = window.qrcode(0, "M");
+          qr.addData(activeQrUrl);
+          qr.make();
+          box.innerHTML = qr.createSvgTag({ scalable: true, margin: 2 });
+          const svg = box.querySelector("svg");
+          if (svg) { svg.setAttribute("width", "210"); svg.setAttribute("height", "210"); }
+        } else {
+          box.textContent = activeQrUrl;
+        }
+
+        const m = document.getElementById("qrModal");
+        m.classList.remove("hidden"); m.classList.add("flex");
+      }
+
+      function closeQrModal() {
+        const m = document.getElementById("qrModal");
+        m.classList.add("hidden"); m.classList.remove("flex");
+      }
+
+      function copyQrLink() {
+        if (activeQrUrl && navigator.clipboard) {
+          navigator.clipboard.writeText(activeQrUrl);
+        }
+      }
     </script>
+
+    <!-- Modal QR Mesa Imprimible -->
+    <div id="qrModal" class="hidden fixed inset-0 bg-black/75 z-50 items-center justify-center p-4">
+      <div id="qrModalCard" class="bg-stone-900 border border-stone-700 rounded-2xl max-w-sm w-full p-6 text-center space-y-4">
+        <div>
+          <div class="text-[11px] font-mono uppercase tracking-widest text-orange-400">${escapeHtml(restaurantName)}</div>
+          <h2 id="qrTableTitle" class="text-xl font-bold text-stone-100 mt-1">Mesa</h2>
+          <p id="qrTableZone" class="text-xs text-stone-400 mt-0.5"></p>
+        </div>
+
+        <div id="qrSvgBox" class="inline-flex items-center justify-center p-3 bg-white rounded-xl mx-auto"></div>
+
+        <div class="space-y-1">
+          <div class="text-xs font-semibold text-stone-200">Escanea para ver la carta y pedir desde tu mesa</div>
+          <div id="qrUrlText" class="text-[11px] font-mono text-stone-400 break-all"></div>
+        </div>
+
+        <div id="qrModalActions" class="flex flex-wrap items-center justify-center gap-2 pt-2 border-t border-stone-800">
+          <button type="button" onclick="copyQrLink()" class="px-3 py-2 rounded-lg bg-stone-800 hover:bg-stone-700 text-xs font-medium text-stone-100 cursor-pointer">Copiar enlace</button>
+          <a id="qrOpenLink" href="#" target="_blank" class="px-3 py-2 rounded-lg bg-stone-800 hover:bg-stone-700 text-xs font-medium text-orange-300">Abrir carta ↗</a>
+          <button type="button" onclick="window.print()" class="px-3 py-2 rounded-lg bg-orange-600 hover:bg-orange-500 text-xs font-semibold text-white cursor-pointer">Imprimir QR</button>
+          <button type="button" onclick="closeQrModal()" class="px-3 py-2 rounded-lg bg-stone-950 border border-stone-700 text-xs text-stone-300 cursor-pointer">Cerrar</button>
+        </div>
+      </div>
+    </div>
   `;
 }

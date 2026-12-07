@@ -26,7 +26,10 @@ export function renderReservationsView(rows: ReservationRow[], filter: string): 
 
   return `
     <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
-      <h1 class="text-2xl font-bold">Reservas de Mesa</h1>
+      <div class="flex items-center gap-2 flex-wrap">
+        <h1 class="text-2xl font-bold">Reservas de Mesa</h1>
+        <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider leading-none bg-orange-500/20 text-orange-300 border border-orange-500/40">Pro</span>
+      </div>
       <div class="flex flex-wrap gap-1.5 text-xs">
         <a href="/admin/tables" class="px-2.5 py-1 rounded-lg border bg-stone-800 border-stone-700 text-stone-200 hover:bg-stone-700 mr-1">Configurar Mesas</a>
         ${["all", ...STATUSES]

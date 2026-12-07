@@ -64,6 +64,8 @@ export const SETTING_KEYS = {
   WA_FREE_MONTHLY_LIMIT: "wa_free_monthly_limit",
   WA_MSG_COST_USD: "wa_msg_cost_usd",
   IMPROVEMENTS_MODE: "improvements_mode",
+  KITCHEN_OCULTA_PIN: "kitchen_oculta_pin",
+  KITCHEN_LOCAL_PIN: "kitchen_local_pin",
 } as const;
 
 export class SettingsRepo {

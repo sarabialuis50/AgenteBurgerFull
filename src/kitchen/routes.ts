@@ -1,0 +1,176 @@
+import { Hono } from "hono";
+import { timingSafeEqual } from "../channels/crypto";
+import { loadRestaurantConfig } from "../config";
+import { Db } from "../db/client";
+import { OrdersRepo, type KitchenStation } from "../db/orders";
+import { ReservationsRepo } from "../db/reservations";
+import { TablesRepo } from "../db/tables";
+import type { Env } from "../env";
+import {
+  clearKitchenSessionCookie,
+  expectedKitchenPin,
+  isKitchenAuthorized,
+  kitchenCookiePath,
+  renderKitchenPinPage,
+  setKitchenSessionCookie,
+} from "./auth";
+import { renderDarkKitchenPage, renderLocalKitchenPage } from "./views";
+
+export const kitchenApp = new Hono<{ Bindings: Env }>();
+
+function registerStationAuthRoutes(station: KitchenStation) {
+  const prefix = station === "cocina_oculta" ? "/oculta" : "/local";
+
+  kitchenApp.post(`${prefix}/login`, async (c) => {
+    const cfg = await loadRestaurantConfig(c.env);
+    const body = await c.req.parseBody();
+    const submittedPin = String(body.pin ?? "").trim();
+    const expected = expectedKitchenPin(station, cfg);
+
+    if (!expected || !submittedPin || !timingSafeEqual(submittedPin, expected)) {
+      return c.html(renderKitchenPinPage(station, cfg.restaurantName, "PIN incorrecto. Verifica con el administrador."), 401);
+    }
+
+    await setKitchenSessionCookie(c, station, expected);
+    return c.redirect(kitchenCookiePath(station), 303);
+  });
+
+  kitchenApp.get(`${prefix}/logout`, (c) => {
+    clearKitchenSessionCookie(c, station);
+    return c.redirect(kitchenCookiePath(station), 302);
+  });
+}
+
+registerStationAuthRoutes("cocina_oculta");
+registerStationAuthRoutes("cocina_local");
+
+// ── Cocina Oculta (/cocina/oculta) ───────────────────────────────────────────
+kitchenApp.get("/oculta", async (c) => {
+  const cfg = await loadRestaurantConfig(c.env);
+  if (!(await isKitchenAuthorized(c, "cocina_oculta", cfg))) {
+    return c.html(renderKitchenPinPage("cocina_oculta", cfg.restaurantName), 200);
+  }
+  const orders = await new OrdersRepo(new Db(c.env.DB)).listByKitchen("cocina_oculta", 100);
+  return c.html(
+    renderDarkKitchenPage({
+      restaurantName: cfg.restaurantName,
+      currency: cfg.currency,
+      orders,
+    }),
+  );
+});
+
+kitchenApp.get("/oculta/feed", async (c) => {
+  const cfg = await loadRestaurantConfig(c.env);
+  if (!(await isKitchenAuthorized(c, "cocina_oculta", cfg))) {
+    return c.json({ error: "No autorizado" }, 401);
+  }
+  const orders = await new OrdersRepo(new Db(c.env.DB)).listByKitchen("cocina_oculta", 100);
+  return c.json({
+    orderIds: orders.map((o) => o.id),
+    activeCount: orders.filter((o) => o.status !== "entregado" && o.status !== "cancelado").length,
+  });
+});
+
+kitchenApp.post("/oculta/orders/:id/status", async (c) => {
+  const cfg = await loadRestaurantConfig(c.env);
+  if (!(await isKitchenAuthorized(c, "cocina_oculta", cfg))) {
+    return c.json({ error: "No autorizado" }, 401);
+  }
+  const db = new Db(c.env.DB);
+  const repo = new OrdersRepo(db);
+  const order = await repo.getById(c.req.param("id"));
+  if (!order) return c.json({ error: "Pedido no encontrado" }, 404);
+  if (order.kitchen_station !== "cocina_oculta") {
+    return c.json({ error: "Pedido pertenece a Cocina del Local" }, 403);
+  }
+  const body = await c.req.parseBody();
+  const nextStatus = String(body.status ?? "preparando");
+  await repo.updateStatus(order.id, nextStatus);
+  return c.json({ ok: true, status: nextStatus });
+});
+
+// ── Cocina del Local (/cocina/local) ─────────────────────────────────────────
+kitchenApp.get("/local", async (c) => {
+  const cfg = await loadRestaurantConfig(c.env);
+  if (!(await isKitchenAuthorized(c, "cocina_local", cfg))) {
+    return c.html(renderKitchenPinPage("cocina_local", cfg.restaurantName), 200);
+  }
+  const db = new Db(c.env.DB);
+  const [orders, tables, reservations] = await Promise.all([
+    new OrdersRepo(db).listByKitchen("cocina_local", 100),
+    new TablesRepo(db).listAll(),
+    new ReservationsRepo(db).listRecent(60),
+  ]);
+  return c.html(
+    renderLocalKitchenPage({
+      restaurantName: cfg.restaurantName,
+      currency: cfg.currency,
+      orders,
+      tables,
+      reservations,
+    }),
+  );
+});
+
+kitchenApp.get("/local/feed", async (c) => {
+  const cfg = await loadRestaurantConfig(c.env);
+  if (!(await isKitchenAuthorized(c, "cocina_local", cfg))) {
+    return c.json({ error: "No autorizado" }, 401);
+  }
+  const orders = await new OrdersRepo(new Db(c.env.DB)).listByKitchen("cocina_local", 100);
+  return c.json({
+    orderIds: orders.map((o) => o.id),
+    activeCount: orders.filter((o) => o.status !== "entregado" && o.status !== "cancelado").length,
+  });
+});
+
+kitchenApp.post("/local/orders/:id/status", async (c) => {
+  const cfg = await loadRestaurantConfig(c.env);
+  if (!(await isKitchenAuthorized(c, "cocina_local", cfg))) {
+    return c.json({ error: "No autorizado" }, 401);
+  }
+  const db = new Db(c.env.DB);
+  const repo = new OrdersRepo(db);
+  const order = await repo.getById(c.req.param("id"));
+  if (!order) return c.json({ error: "Pedido no encontrado" }, 404);
+  if (order.kitchen_station !== "cocina_local") {
+    return c.json({ error: "Pedido pertenece a Cocina Oculta" }, 403);
+  }
+  const body = await c.req.parseBody();
+  const nextStatus = String(body.status ?? "preparando");
+  await repo.updateStatus(order.id, nextStatus);
+  return c.json({ ok: true, status: nextStatus });
+});
+
+kitchenApp.post("/local/tables/:id/toggle", async (c) => {
+  const cfg = await loadRestaurantConfig(c.env);
+  if (!(await isKitchenAuthorized(c, "cocina_local", cfg))) {
+    return c.json({ error: "No autorizado" }, 401);
+  }
+  await new TablesRepo(new Db(c.env.DB)).toggleOccupied(c.req.param("id"));
+  return c.redirect("/cocina/local", 303);
+});
+
+kitchenApp.post("/local/reservations/:id/status", async (c) => {
+  const cfg = await loadRestaurantConfig(c.env);
+  if (!(await isKitchenAuthorized(c, "cocina_local", cfg))) {
+    return c.json({ error: "No autorizado" }, 401);
+  }
+  const id = c.req.param("id");
+  const body = await c.req.parseBody();
+  const nextStatus = String(body.status ?? "confirmada");
+  const db = new Db(c.env.DB);
+  const resRepo = new ReservationsRepo(db);
+  const current = await resRepo.getById(id);
+  await resRepo.updateStatus(id, nextStatus);
+
+  if ((nextStatus === "cancelada" || nextStatus === "completada") && current?.table_id) {
+    const tablesRepo = new TablesRepo(db);
+    const tbl = await tablesRepo.getById(current.table_id);
+    if (tbl?.status === "reservada") {
+      await tablesRepo.setStatus(tbl.id, "disponible");
+    }
+  }
+  return c.redirect("/cocina/local", 303);
+});

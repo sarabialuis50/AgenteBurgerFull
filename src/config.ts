@@ -61,6 +61,8 @@ export interface RestaurantConfig {
   waFreeMonthlyLimit: number;
   waMsgCostUsd: number;
   improvementsMode: "manual" | "copilot";
+  kitchenOcultaPin: string;
+  kitchenLocalPin: string;
 }
 
 function parseJsonSafe<T>(raw: string | undefined, fallback: T): T {
@@ -155,6 +157,8 @@ export async function loadRestaurantConfig(env: Env): Promise<RestaurantConfig> 
     waFreeMonthlyLimit: clampInt(raw[SETTING_KEYS.WA_FREE_MONTHLY_LIMIT], 1000, 0, 100000),
     waMsgCostUsd: clampFloat(raw[SETTING_KEYS.WA_MSG_COST_USD], 0.0125, 0, 1),
     improvementsMode: raw[SETTING_KEYS.IMPROVEMENTS_MODE] === "copilot" ? "copilot" : "manual",
+    kitchenOcultaPin: raw[SETTING_KEYS.KITCHEN_OCULTA_PIN]?.trim() || env.KITCHEN_OCULTA_PIN?.trim() || "1111",
+    kitchenLocalPin: raw[SETTING_KEYS.KITCHEN_LOCAL_PIN]?.trim() || env.KITCHEN_LOCAL_PIN?.trim() || "2222",
   };
 }
 

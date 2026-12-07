@@ -22,8 +22,13 @@ import { checkWebRateLimit, renderWidgetJs } from "./channels/web";
 import type { IncomingMessage } from "./channels/types";
 import { renderPrivacyPage } from "./public/privacy";
 import { renderPaymentCardPage } from "./public/paymentCard";
+import { renderTableMenuPage } from "./public/tableMenu";
 import { PaymentsRepo, decodeDataUrl } from "./db/payments";
+import { TablesRepo } from "./db/tables";
+import { MenuRepo } from "./db/menu";
+import { createValidatedOrder } from "./tools/crearPedido";
 import { adminApp } from "./admin/routes";
+import { kitchenApp } from "./kitchen/routes";
 import { runDailyCron } from "./cron/daily";
 
 export { SupportAgent } from "./agent";
@@ -101,6 +106,90 @@ app.get("/pagos/:slug", async (c) => {
       baseUrl,
       preview,
     }),
+  );
+});
+
+// ── Carta Pública QR por Mesa (/mesa/:tableId) ───────────────────────────────
+app.get("/mesa/:tableId", async (c) => {
+  const db = new Db(c.env.DB);
+  const table = await new TablesRepo(db).getById(c.req.param("tableId"));
+  if (!table || table.status === "inactiva") {
+    return c.text("Mesa no encontrada o inactiva", 404);
+  }
+  const cfg = await loadRestaurantConfig(c.env);
+  const menuItems = await new MenuRepo(db).listAvailableCached(true);
+  const paymentsRepo = new PaymentsRepo(db);
+  await paymentsRepo.ensureDefaults();
+  const paymentMethods = await paymentsRepo.listEnabled();
+  const baseUrl = (c.env.DASHBOARD_BASE_URL?.trim() || new URL(c.req.url).origin).replace(/\/$/, "");
+
+  return c.html(
+    renderTableMenuPage({
+      restaurantName: cfg.restaurantName,
+      currency: cfg.currency,
+      table,
+      menuItems,
+      paymentMethods,
+      baseUrl,
+    }),
+  );
+});
+
+app.post("/mesa/:tableId/order", async (c) => {
+  const db = new Db(c.env.DB);
+  const table = await new TablesRepo(db).getById(c.req.param("tableId"));
+  if (!table || table.status === "inactiva") {
+    return c.json({ ok: false, error: "Mesa no encontrada o inactiva" }, 404);
+  }
+
+  const body = (await c.req.json().catch(() => null)) as {
+    customerName?: string;
+    customerPhone?: string;
+    deliveryType?: string;
+    notes?: string;
+    items?: { producto: string; cantidad: number; notas?: string }[];
+  } | null;
+
+  const items = Array.isArray(body?.items) ? body.items : [];
+  const tipo = body?.deliveryType === "recoger" ? "recoger" : "mesa";
+
+  const result = await createValidatedOrder(c.env, {
+    nombre: body?.customerName?.trim() || table.name,
+    telefono: body?.customerPhone?.trim() || undefined,
+    tipo,
+    tableId: table.id,
+    tableName: table.name,
+    kitchenStation: "cocina_local",
+    source: "qr_mesa",
+    notas: body?.notes?.trim() || undefined,
+    items,
+  });
+
+  if (!result.ok) {
+    return c.json(result, 400);
+  }
+
+  const paymentsRepo = new PaymentsRepo(db);
+  await paymentsRepo.ensureDefaults();
+  const enabledPayments = await paymentsRepo.listEnabled();
+  const baseUrl = (c.env.DASHBOARD_BASE_URL?.trim() || new URL(c.req.url).origin).replace(/\/$/, "");
+  const shortId = result.pedidoId!.slice(0, 8).toUpperCase();
+
+  return c.json(
+    {
+      ok: true,
+      pedidoId: result.pedidoId,
+      shortId,
+      total: result.total,
+      currency: result.moneda,
+      tableName: table.name,
+      items: result.items,
+      paymentLinks: enabledPayments.map((p) => ({
+        name: p.name,
+        url: `${baseUrl}/pagos/${encodeURIComponent(p.slug)}?total=${result.total}&pedido=${encodeURIComponent(shortId)}`,
+      })),
+    },
+    200,
   );
 });
 
@@ -318,6 +407,9 @@ app.get("/web/poll", async (c) => {
     headers,
   );
 });
+
+// ── Pantallas de Cocina Separadas (KDS) ──────────────────────────────────────
+app.route("/cocina", kitchenApp);
 
 // ── Panel Administrativo ─────────────────────────────────────────────────────
 app.route("/admin", adminApp);

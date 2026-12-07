@@ -14,13 +14,16 @@ export type AdminTab =
   | "connections"
   | "settings"
   | "metrics"
+  | "ai-analytics"
   | "costs";
 
 interface NavItem {
-  id: AdminTab;
+  id: AdminTab | string;
   label: string;
   href: string;
   icon: string;
+  external?: boolean;
+  badge?: "Basic +" | "Pro" | "Plus";
 }
 
 interface NavSection {
@@ -40,9 +43,9 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { id: "conversations", label: "Chats", href: "/admin/conversations", icon: "messages-square" },
       { id: "menu", label: "Menú", href: "/admin/menu", icon: "utensils" },
-      { id: "tables", label: "Mesas", href: "/admin/tables", icon: "armchair" },
+      { id: "tables", label: "Mesas", href: "/admin/tables", icon: "armchair", badge: "Pro" },
       { id: "orders", label: "Pedidos", href: "/admin/orders", icon: "shopping-bag" },
-      { id: "reservations", label: "Reservas", href: "/admin/reservations", icon: "calendar-check" },
+      { id: "reservations", label: "Reservas", href: "/admin/reservations", icon: "calendar-check", badge: "Pro" },
     ],
   },
   {
@@ -60,6 +63,14 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { id: "costs", label: "Costos", href: "/admin/costs", icon: "receipt" },
       { id: "metrics", label: "Métricas", href: "/admin/metrics", icon: "bar-chart-3" },
+      { id: "ai-analytics", label: "Análisis IA", href: "/admin/ai-analytics", icon: "brain-circuit", badge: "Basic +" },
+    ],
+  },
+  {
+    title: "Pantallas KDS",
+    items: [
+      { id: "kds-oculta", label: "Cocina Oculta", href: "/cocina/oculta", icon: "flame", external: true, badge: "Plus" },
+      { id: "kds-local", label: "Cocina Local", href: "/cocina/local", icon: "store", external: true, badge: "Plus" },
     ],
   },
 ];
@@ -122,9 +133,19 @@ export function renderAdminLayout(opts: {
     const cls = active
       ? "bg-orange-500/15 text-orange-400 border-l-2 border-orange-500 font-semibold"
       : `text-stone-300 hover:bg-stone-800/70 hover:text-stone-100 border-l-2 border-transparent ${bold ? "font-semibold" : "font-medium"}`;
-    return `<a href="${item.href}" class="flex items-center gap-2.5 px-3 py-1.5 rounded-r-lg text-[13px] transition ${cls}">
+    const badgeHtml =
+      item.badge === "Plus"
+        ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider leading-none bg-[#00d9ff]/20 text-[#5ceeff] border border-[#00d9ff]/40 shrink-0">Plus</span>`
+        : item.badge === "Pro"
+          ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider leading-none bg-orange-500/20 text-orange-300 border border-orange-500/40 shrink-0">Pro</span>`
+          : item.badge === "Basic +"
+            ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider leading-none bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">Basic +</span>`
+            : "";
+    return `<a href="${item.href}"${item.external ? ' target="_blank"' : ""} class="flex items-center gap-2.5 px-3 py-1.5 rounded-r-lg text-[13px] transition ${cls}">
       <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0 ${active ? "text-orange-400" : "text-stone-400"}"></i>
       <span class="truncate">${escapeHtml(item.label)}</span>
+      ${badgeHtml}
+      ${item.external ? '<span class="ml-auto text-[10px] text-stone-500 shrink-0">↗</span>' : ""}
     </a>`;
   };
 
