@@ -1,0 +1,38 @@
+name = "agente-restaurante"
+main = "src/index.ts"
+compatibility_date = "2026-05-01"
+compatibility_flags = ["nodejs_compat"]
+
+[ai]
+binding = "AI"
+
+[[durable_objects.bindings]]
+name = "AGENT"
+class_name = "SupportAgent"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SupportAgent"]
+
+# Reemplaza database_id después de correr: wrangler d1 create restaurante-db
+[[d1_databases]]
+binding = "DB"
+database_name = "restaurante-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# Crear con: wrangler vectorize create restaurante-kb --dimensions=768 --metric=cosine
+[[vectorize]]
+binding = "KB"
+index_name = "restaurante-kb"
+
+[vars]
+RESTAURANT_NAME = "Burger Full"
+BOT_NAME = "Asistente Burger Full"
+TIMEZONE = "America/Bogota"
+CURRENCY = "COP"
+BUFFER_SECONDS = "5"
+LLM_PROVIDER = "openai"
+OPENAI_MODEL = "gpt-4o-mini"
+
+[triggers]
+crons = ["0 3 * * *"]
