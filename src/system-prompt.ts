@@ -41,12 +41,14 @@ export function buildRestaurantSystemPrompt(
 
   const paymentRules = sp.payments
     ? [
-        "- Para medios de pago (Nequi, Daviplata, Bre-B, cuentas de ahorro, Bold, PayPal), llama SIEMPRE a `consultarMediosPago` (nunca inventes números de cuenta). Cuando el cliente confirme un pedido o elija un método como Nequi, comparte el número/cuenta exacto devuelto y el enlace `tarjetaUrl` para que pueda copiar el número o escanear el QR.",
+        "- Para medios de pago (Efectivo, Nequi, Daviplata, Bre-B, cuentas de ahorro, Bold), llama SIEMPRE a `consultarMediosPago` (nunca inventes números de cuenta). Cuando el cliente confirme un pedido o elija un método como Nequi, comparte el número/cuenta exacto devuelto y el enlace `tarjetaUrl` para que pueda copiar el número o escanear el QR.",
       ]
     : [];
 
   const handoffRules = sp.handoff
-    ? ["- Si el cliente pide hablar con una persona/gerente, tiene una queja o requiere algo fuera de tu alcance, llama a `handoffHumano`."]
+    ? [
+        "- Si el cliente pide hablar con una persona/gerente, tiene una queja o hace una pregunta para la cual no encuentras respuesta en `consultarMenu` ni en `buscarConocimiento`, llama a `handoffHumano` indicando el motivo y resumiendo exactamente qué necesita el cliente.",
+      ]
     : [];
 
   const reviewRules =

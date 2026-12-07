@@ -119,7 +119,11 @@ describe("Consumo de mensajes WhatsApp (1,000 gratis) y costos", () => {
     );
     expect(overviewRes.status).toBe(200);
     const overviewHtml = await overviewRes.text();
-    expect(overviewHtml).toContain("WhatsApp (mes)");
+    // Resumen ya no muestra tarjetas de costos (viven en /admin/costs)
+    expect(overviewHtml).not.toContain("WhatsApp (mes)");
+    expect(overviewHtml).not.toContain("Costo IA del día");
+    expect(overviewHtml).toContain("Pedidos pendientes");
+    expect(overviewHtml).toContain("Mesas libres");
 
     const costsRes = await app.fetch(
       new Request("http://localhost/admin/costs", { headers }),

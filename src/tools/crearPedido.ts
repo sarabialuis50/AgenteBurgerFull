@@ -14,7 +14,6 @@ import {
 import { TablesRepo } from "../db/tables";
 import { PaymentsRepo } from "../db/payments";
 import { loadRestaurantConfig } from "../config";
-import { notifyOwner } from "../notifications/owner";
 
 function norm(s: string): string {
   return s
@@ -134,16 +133,6 @@ export async function createValidatedOrder(
   const paymentsRepo = new PaymentsRepo(db);
   await paymentsRepo.ensureDefaults();
   const enabledPayments = await paymentsRepo.listEnabled();
-
-  const stationLabel = kitchenStation === "cocina_local" ? "Cocina Local" : "Cocina Oculta";
-  const lines = resolved
-    .map((i) => `- ${i.quantity}x ${i.name} ($${i.subtotal})`)
-    .join("\n");
-  await notifyOwner(
-    env,
-    `Nuevo pedido (${input.tipo} · ${stationLabel}) · ${cfg.restaurantName}`,
-    `${lines}\nTotal: $${total} ${cfg.currency}${resolvedTableName ? `\nMesa: ${resolvedTableName}` : ""}${input.nombre ? `\nCliente: ${input.nombre}` : ""}${input.direccion ? `\nDirección: ${input.direccion}` : ""}`,
-  );
 
   return {
     ok: true,

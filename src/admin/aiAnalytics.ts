@@ -3,7 +3,7 @@ import { costOfUsage, type RestaurantConfig } from "../config";
 import { Db } from "../db/client";
 import type { KitchenStation, OrderItemStored } from "../db/orders";
 import type { Env } from "../env";
-import { createModel, fallbackModel } from "../llm/provider";
+import { createDeepSeekAnalyticsModel, DEFAULT_DEEPSEEK_MODEL } from "../llm/provider";
 import { getNowInTimezone } from "../tools/consultarHorario";
 
 export type BiPeriod = "today" | "7d" | "month" | "all";
@@ -138,6 +138,17 @@ export interface AiAnalyticsData {
     openTicketsCount: number;
     pausedChatsCount: number;
   };
+  aiEngine: {
+    provider: "deepseek";
+    model: string;
+    configured: boolean;
+  };
+}
+
+export interface AiInsightRecommendation {
+  title: string;
+  detail: string;
+  tone: "blue" | "amber" | "purple";
 }
 
 const SOCIAL_CHANNEL_META: Record<string, { label: string; color: string }> = {
@@ -222,6 +233,7 @@ export async function computeAiAnalytics(
   period: BiPeriod = "all",
   kitchenFilter: BiKitchenFilter = "all",
   now = Date.now(),
+  env?: Partial<Env>,
 ): Promise<AiAnalyticsData> {
   const since = periodStartMs(period, now);
   const todayStart = periodStartMs("today", now);
@@ -688,6 +700,11 @@ export async function computeAiAnalytics(
       openTicketsCount: ticketsAbiertos,
       pausedChatsCount: pausedRow?.cnt ?? 0,
     },
+    aiEngine: {
+      provider: "deepseek",
+      model: (cfg.deepseekModel || env?.DEEPSEEK_MODEL || DEFAULT_DEEPSEEK_MODEL).trim() || DEFAULT_DEEPSEEK_MODEL,
+      configured: Boolean((cfg.deepseekApiKey || env?.DEEPSEEK_API_KEY || "").trim()),
+    },
   };
 }
 
@@ -774,36 +791,12 @@ export function buildDeterministicConsultantReply(question: string, data: AiAnal
   return `📊 **Balance Gerencial · ${scopeLabel} (${data.restaurantName}):**\n\n• **Ingresos Netos:** ${fmt(kpis.ingresosNetos)} (Hoy: ${fmt(kpis.ventasHoy)})\n• **Cocina Oculta (Domicilios):** ${fmt(kpis.ventasOculta)} (${kpis.pedidosOculta} ped. · ${kpis.activosOculta} activos)\n• **Cocina Local (Mesas & Recoger):** ${fmt(kpis.ventasLocal)} (${kpis.pedidosLocal} ped. · ${kpis.activosLocal} activos)\n• **Pedidos QR en Mesas:** ${kpis.pedidosQrMesa} (${fmt(kpis.ventasQrMesa)})\n• **Mesas & Reservas:** ${kpis.mesasOcupadas}/${kpis.mesasTotales} ocupadas · ${kpis.reservasPeriodo} reserva(s)\n• **Ticket Promedio:** ${fmt(kpis.ticketPromedio)} · **Conversión Bot:** ${kpis.tasaConversion}%\n• **Costo LLM estimado:** $${kpis.costoIaUsd.toFixed(4)} USD\n\n¿Sobre qué sede o indicador deseas profundizar (Cocina Oculta vs Local, QR en mesas, canales sociales o rentabilidad)?`;
 }
 
-export async function askAiConsultant(opts: {
-  env: Env;
-  db: Db;
-  cfg: RestaurantConfig;
-  message: string;
-  history?: { role: string; content: string }[];
-  period?: BiPeriod;
-  kitchen?: BiKitchenFilter;
-}): Promise<{ reply: string; source: "llm" | "fallback"; model?: string }> {
-  const data = await computeAiAnalytics(
-    opts.db,
-    opts.cfg,
-    opts.period ?? "all",
-    opts.kitchen ?? "all",
-  );
-  const hasAnyKey = Boolean(
-    opts.cfg.llmApiKey || opts.env.OPENAI_API_KEY || opts.env.ANTHROPIC_API_KEY || opts.env.GOOGLE_API_KEY,
-  );
-
-  if (!hasAnyKey) {
-    return {
-      reply: buildDeterministicConsultantReply(opts.message, data),
-      source: "fallback",
-    };
-  }
-
+function buildAnalyticsSnapshot(data: AiAnalyticsData) {
   const fmt = (v: number) => formatMoneyCop(v, data.currency);
-  const snapshot = {
+  return {
     restaurante: data.restaurantName,
-    modelo_operativo: "Opción B Dual: Cocina Oculta (Domicilios) + Local Físico (QR en Mesas, Mesero y Para Recoger) con pantallas KDS separadas",
+    modelo_operativo:
+      "Opción B Dual: Cocina Oculta (Domicilios) + Local Físico (QR en Mesas, Mesero y Para Recoger) con pantallas KDS separadas",
     filtro_sede_activo: data.kitchenFilter,
     moneda: data.currency,
     periodo: data.period,
@@ -849,8 +842,72 @@ export async function askAiConsultant(opts: {
     })),
     platos_agotados: data.alerts.outOfStockNames,
   };
+}
 
-  const systemPrompt = `Eres el Consultor IA & Auditor BI de ${data.restaurantName}, operado en modo dual:
+export function buildDefaultRecommendations(data: AiAnalyticsData): AiInsightRecommendation[] {
+  const fmt = (v: number) => formatMoneyCop(v, data.currency);
+  const topChannel = [...data.socialChannels].sort(
+    (a, b) => b.revenue - a.revenue || b.conversations - a.conversations || b.orders - a.orders,
+  )[0];
+  const topChannelSummary =
+    topChannel && (topChannel.conversations > 0 || topChannel.orders > 0)
+      ? `${topChannel.label} lidera con ${topChannel.orders} pedido(s) y ${fmt(topChannel.revenue)} (${topChannel.percentRevenue}%).`
+      : "Aún no hay pedidos ni conversaciones registradas en este período. Conecta canales o prueba el QR en Mesas.";
+
+  return [
+    {
+      title: "Desempeño por Canal de Origen",
+      detail: topChannelSummary,
+      tone: "blue",
+    },
+    {
+      title: "Balance Cocina Oculta & Local",
+      detail: `Cocina Oculta suma ${fmt(data.kpis.ventasOculta)} (${data.kpis.pedidosOculta} ped.) y Local suma ${fmt(data.kpis.ventasLocal)} (${data.kpis.pedidosLocal} ped. · ${data.kpis.pedidosQrMesa} por QR).`,
+      tone: "amber",
+    },
+    {
+      title: "Carta QR en Mesas & Venta Cruzada",
+      detail: `Imprime los QR de tus ${data.kpis.mesasTotales} mesa(s) en Mesas → QR Mesa para recibir comandas directas en /cocina/local sin esperar al mesero.`,
+      tone: "purple",
+    },
+  ];
+}
+
+export async function askAiConsultant(opts: {
+  env: Env;
+  db: Db;
+  cfg: RestaurantConfig;
+  message: string;
+  history?: { role: string; content: string }[];
+  period?: BiPeriod;
+  kitchen?: BiKitchenFilter;
+}): Promise<{ reply: string; source: "llm" | "fallback"; provider: "deepseek"; model: string }> {
+  const data = await computeAiAnalytics(
+    opts.db,
+    opts.cfg,
+    opts.period ?? "all",
+    opts.kitchen ?? "all",
+    Date.now(),
+    opts.env,
+  );
+
+  // Exclusivamente DeepSeek para todo Análisis IA (OpenAI queda reservado solo al chat del agente)
+  const deepseek = createDeepSeekAnalyticsModel(opts.env, {
+    model: opts.cfg.deepseekModel,
+    apiKey: opts.cfg.deepseekApiKey,
+  });
+
+  if (!deepseek.configured) {
+    return {
+      reply: buildDeterministicConsultantReply(opts.message, data),
+      source: "fallback",
+      provider: "deepseek",
+      model: deepseek.modelId,
+    };
+  }
+
+  const snapshot = buildAnalyticsSnapshot(data);
+  const systemPrompt = `Eres el Consultor IA & Auditor BI (impulsado por DeepSeek) de ${data.restaurantName}, operado en modo dual:
 - Cocina Oculta (/cocina/oculta): prepara pedidos a domicilio captados por WhatsApp, Instagram, Messenger, Telegram y Web.
 - Local Físico (/cocina/local): prepara pedidos en mesa (vía QR en mesa o bot) y para recoger, y administra mesas y reservas.
 Responde en español de forma clara, ejecutiva, accionable y concisa (máximo 180 palabras), usando viñetas cuando ayude.
@@ -864,43 +921,128 @@ ${JSON.stringify(snapshot, null, 2)}`;
     .slice(-6)
     .map((m) => ({ role: m.role as "user" | "assistant", content: m.content.slice(0, 1200) }));
 
-  const resolved = createModel(opts.env, {
-    provider: opts.cfg.llmProvider,
-    model: opts.cfg.llmModel,
-    apiKey: opts.cfg.llmApiKey,
-  });
-
   try {
     const res = await generateText({
-      model: resolved.model,
+      model: deepseek.model,
       system: systemPrompt,
       messages: [...cleanHistory, { role: "user", content: opts.message }],
     });
     const text = res.text?.trim();
     if (text) {
-      return { reply: text, source: "llm", model: resolved.modelId };
+      return {
+        reply: text,
+        source: "llm",
+        provider: "deepseek",
+        model: deepseek.modelId,
+      };
     }
   } catch {
-    const fb = fallbackModel(opts.env, resolved.provider);
-    if (fb) {
-      try {
-        const res2 = await generateText({
-          model: fb.model,
-          system: systemPrompt,
-          messages: [...cleanHistory, { role: "user", content: opts.message }],
-        });
-        const text2 = res2.text?.trim();
-        if (text2) {
-          return { reply: text2, source: "llm", model: fb.modelId };
-        }
-      } catch {
-        // fall through to deterministic reply
-      }
-    }
+    // Si falla la red o cuota de DeepSeek, caemos al cálculo determinístico sobre D1 (sin tocar OpenAI)
   }
 
   return {
     reply: buildDeterministicConsultantReply(opts.message, data),
     source: "fallback",
+    provider: "deepseek",
+    model: deepseek.modelId,
+  };
+}
+
+export async function generateDeepSeekInsights(opts: {
+  env: Env;
+  db: Db;
+  cfg: RestaurantConfig;
+  period?: BiPeriod;
+  kitchen?: BiKitchenFilter;
+}): Promise<{
+  recommendations: AiInsightRecommendation[];
+  summaryReply: string;
+  source: "llm" | "fallback";
+  provider: "deepseek";
+  model: string;
+}> {
+  const data = await computeAiAnalytics(
+    opts.db,
+    opts.cfg,
+    opts.period ?? "all",
+    opts.kitchen ?? "all",
+    Date.now(),
+    opts.env,
+  );
+  const deepseek = createDeepSeekAnalyticsModel(opts.env, {
+    model: opts.cfg.deepseekModel,
+    apiKey: opts.cfg.deepseekApiKey,
+  });
+
+  const fallbackRecs = buildDefaultRecommendations(data);
+  const fallbackReply = buildDeterministicConsultantReply(
+    "Hazme un balance contable y diagnóstico gerencial comparando Cocina Oculta y el Local Físico.",
+    data,
+  );
+
+  if (!deepseek.configured) {
+    return {
+      recommendations: fallbackRecs,
+      summaryReply: fallbackReply,
+      source: "fallback",
+      provider: "deepseek",
+      model: deepseek.modelId,
+    };
+  }
+
+  const snapshot = buildAnalyticsSnapshot(data);
+  const prompt = `Analiza los datos reales del restaurante y devuelve ÚNICAMENTE un objeto JSON válido (sin bloques markdown) con esta forma exacta:
+{
+  "recommendations": [
+    { "title": "Título corto 1", "detail": "Acción concreta basada en cifras reales (máx 140 caracteres)", "tone": "blue" },
+    { "title": "Título corto 2", "detail": "Acción concreta sobre Cocina Oculta vs Local (máx 140 caracteres)", "tone": "amber" },
+    { "title": "Título corto 3", "detail": "Acción concreta sobre QR en mesas o menú (máx 140 caracteres)", "tone": "purple" }
+  ],
+  "summaryReply": "Diagnóstico ejecutivo en español (máx 140 palabras) con cifras reales del snapshot."
+}
+
+SNAPSHOT:
+${JSON.stringify(snapshot)}`;
+
+  try {
+    const res = await generateText({
+      model: deepseek.model,
+      prompt,
+    });
+    const raw = (res.text ?? "").trim().replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+    const parsed = JSON.parse(raw) as {
+      recommendations?: { title?: string; detail?: string; tone?: string }[];
+      summaryReply?: string;
+    };
+    const tones: ("blue" | "amber" | "purple")[] = ["blue", "amber", "purple"];
+    const recs: AiInsightRecommendation[] = Array.isArray(parsed.recommendations)
+      ? parsed.recommendations
+          .slice(0, 3)
+          .map((r, idx) => ({
+            title: String(r.title || fallbackRecs[idx]?.title || "Recomendación").slice(0, 60),
+            detail: String(r.detail || fallbackRecs[idx]?.detail || "").slice(0, 220),
+            tone: r.tone === "blue" || r.tone === "amber" || r.tone === "purple" ? r.tone : tones[idx % 3],
+          }))
+      : fallbackRecs;
+
+    if (recs.length > 0 && parsed.summaryReply?.trim()) {
+      return {
+        recommendations: recs,
+        summaryReply: parsed.summaryReply.trim(),
+        source: "llm",
+        provider: "deepseek",
+        model: deepseek.modelId,
+      };
+    }
+  } catch {
+    // Fallback determinístico sin usar OpenAI
+  }
+
+  return {
+    recommendations: fallbackRecs,
+    summaryReply: fallbackReply,
+    source: "fallback",
+    provider: "deepseek",
+    model: deepseek.modelId,
   };
 }

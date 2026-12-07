@@ -114,3 +114,44 @@ export function fallbackModel(env: Env, failedProvider: LlmProvider): ResolvedMo
   }
   return null;
 }
+
+// ── DeepSeek (Exclusivo para el módulo Análisis IA / BI) ─────────────────────
+export const DEEPSEEK_BASE_URL = "https://api.deepseek.com/v1";
+export const DEFAULT_DEEPSEEK_MODEL = "deepseek-chat";
+
+export const DEEPSEEK_ANALYTICS_MODELS: { id: string; label: string }[] = [
+  { id: "deepseek-chat", label: "DeepSeek-V3 (deepseek-chat · rápido y preciso)" },
+  { id: "deepseek-reasoner", label: "DeepSeek-R1 (deepseek-reasoner · razonamiento profundo)" },
+];
+
+export interface ResolvedDeepSeekModel {
+  provider: "deepseek";
+  modelId: string;
+  apiKey: string;
+  configured: boolean;
+  model: any;
+}
+
+/**
+ * Crea el cliente exclusivo de DeepSeek para todo el sistema de "Análisis IA".
+ * Nunca usa ni toca OPENAI_API_KEY (que queda reservada solo para el chat del agente).
+ */
+export function createDeepSeekAnalyticsModel(
+  env: Env,
+  overrides?: { model?: string; apiKey?: string },
+): ResolvedDeepSeekModel {
+  const apiKey = (overrides?.apiKey || env.DEEPSEEK_API_KEY || "").trim();
+  const modelId =
+    (overrides?.model || env.DEEPSEEK_MODEL || DEFAULT_DEEPSEEK_MODEL).trim() || DEFAULT_DEEPSEEK_MODEL;
+  const deepseek = createOpenAI({
+    apiKey: apiKey || "deepseek-unconfigured",
+    baseURL: DEEPSEEK_BASE_URL,
+  });
+  return {
+    provider: "deepseek",
+    modelId,
+    apiKey,
+    configured: Boolean(apiKey),
+    model: deepseek.chat(modelId),
+  };
+}

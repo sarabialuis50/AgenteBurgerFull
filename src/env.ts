@@ -13,6 +13,7 @@ export interface Env {
   BUFFER_SECONDS?: string;
   LLM_PROVIDER?: string;
   OPENAI_MODEL?: string;
+  DEEPSEEK_MODEL?: string;
   ANTHROPIC_MODEL?: string;
   GOOGLE_MODEL?: string;
   WEB_ALLOWED_ORIGINS?: string;
@@ -30,6 +31,7 @@ export interface Env {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
   OPENAI_API_KEY?: string;
+  DEEPSEEK_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;
   GOOGLE_API_KEY?: string;
   DASHBOARD_PASSWORD?: string;

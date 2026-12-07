@@ -3,6 +3,9 @@ import type { PaymentMethodRow } from "../../db/payments";
 
 function renderPaymentLogo(slug: string, color: string): string {
   const s = slug.toLowerCase();
+  if (s === "efectivo") {
+    return `<div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-white" style="background:#16A34A;"><i data-lucide="banknote" class="w-4 h-4"></i></div>`;
+  }
   if (s === "nequi") {
     return `<div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 font-black text-white text-sm" style="background:#DA0081;">N</div>`;
   }
@@ -18,9 +21,6 @@ function renderPaymentLogo(slug: string, color: string): string {
   if (s === "bold") {
     return `<div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 font-black text-white text-xs" style="background:#FF2947;">Bold</div>`;
   }
-  if (s === "paypal") {
-    return `<div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 font-black text-white text-xs" style="background:#0070BA;">PP</div>`;
-  }
   return `<div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-white" style="background:${escapeHtml(color)};"><i data-lucide="wallet" class="w-4 h-4"></i></div>`;
 }
 
@@ -34,6 +34,48 @@ export function renderPaymentsView(methods: PaymentMethodRow[], baseUrl: string)
         ? `border-color: color-mix(in srgb, ${m.accent_color} 55%, #292524); box-shadow: inset 0 -20px 32px -28px ${m.accent_color}55;`
         : "";
       const cardPreviewUrl = `${baseUrl.replace(/\/$/, "")}/pagos/${encodeURIComponent(m.slug)}?preview=1`;
+
+      const isCash = m.slug.toLowerCase() === "efectivo";
+      const accountPlaceholder = isCash
+        ? "Ej. Contra entrega o en caja / Cambio hasta $100.000"
+        : "Ej. 300 123 4567 o link de pago";
+      const holderLabel = isCash ? "Cobertura / Sedes donde aplica" : "Titular / Banco";
+      const holderPlaceholder = isCash
+        ? "Ej. Domicilios y pagos en caja del local"
+        : "Nombre titular o banco (opcional)";
+
+      const qrSectionHtml = isCash
+        ? `<div class="p-3 rounded-lg bg-stone-950 border border-stone-800">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-[11px] font-medium text-stone-300">Recaudo Físico</span>
+              <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">Sin QR</span>
+            </div>
+            <input type="hidden" class="pm-qr-data" value="" />
+            <div class="flex flex-col items-center justify-center min-h-[84px] rounded border border-dashed border-stone-800 bg-stone-900/60 p-3 text-center gap-1.5">
+              <i data-lucide="banknote" class="w-5 h-5 text-emerald-400"></i>
+              <span class="text-[11px] text-stone-400 leading-snug">Pago directo en efectivo al domiciliario o en la caja del local.</span>
+            </div>
+          </div>`
+        : `<div class="p-3 rounded-lg bg-stone-950 border border-stone-800">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-[11px] font-medium text-stone-300">Código QR</span>
+              <div class="flex items-center gap-2">
+                <label class="text-[11px] px-2 py-1 rounded bg-stone-800 hover:bg-stone-700 text-stone-200 cursor-pointer">
+                  Adjuntar QR
+                  <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="handleQrFile(this)" />
+                </label>
+                <button type="button" onclick="clearQr(this)" class="pm-clear-qr text-[11px] px-2 py-1 rounded bg-red-900/40 text-red-200 hover:bg-red-800/50 ${m.qr_data_url ? "" : "hidden"}">Quitar</button>
+              </div>
+            </div>
+            <input type="hidden" class="pm-qr-data" value="${escapeHtml(m.qr_data_url || "")}" />
+            <div class="pm-qr-preview flex items-center justify-center min-h-[84px] rounded border border-dashed border-stone-800 bg-stone-900/60 p-2">
+              ${
+                m.qr_data_url
+                  ? `<img src="${escapeHtml(m.qr_data_url)}" alt="QR ${escapeHtml(m.name)}" class="max-h-32 rounded bg-white p-1" />`
+                  : `<span class="text-[11px] text-stone-500">Sin QR adjunto</span>`
+              }
+            </div>
+          </div>`;
 
       return `<div class="payment-card bg-stone-900 border border-stone-800 rounded-xl p-5 flex flex-col justify-between transition"
         data-id="${escapeHtml(m.id)}"
@@ -62,38 +104,19 @@ export function renderPaymentsView(methods: PaymentMethodRow[], baseUrl: string)
             <div>
               <label class="text-[11px] text-stone-400">${escapeHtml(m.account_label)}</label>
               <input type="text" class="pm-account w-full mt-1 bg-stone-950 border border-stone-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-stone-100"
-                value="${escapeHtml(m.account_number)}" placeholder="Ej. 300 123 4567 o link de pago" />
+                value="${escapeHtml(m.account_number)}" placeholder="${escapeHtml(accountPlaceholder)}" />
             </div>
             <div>
-              <label class="text-[11px] text-stone-400">Titular / Banco</label>
+              <label class="text-[11px] text-stone-400">${escapeHtml(holderLabel)}</label>
               <input type="text" class="pm-holder w-full mt-1 bg-stone-950 border border-stone-700 rounded-lg px-2.5 py-1.5 text-xs text-stone-100"
-                value="${escapeHtml(m.holder_name)}" placeholder="Nombre titular o banco (opcional)" />
+                value="${escapeHtml(m.holder_name)}" placeholder="${escapeHtml(holderPlaceholder)}" />
             </div>
             <div>
               <label class="text-[11px] text-stone-400">Instrucciones para el cliente</label>
               <textarea rows="2" class="pm-inst w-full mt-1 bg-stone-950 border border-stone-700 rounded-lg px-2.5 py-1.5 text-xs text-stone-100">${escapeHtml(m.instructions)}</textarea>
             </div>
 
-            <div class="p-3 rounded-lg bg-stone-950 border border-stone-800">
-              <div class="flex items-center justify-between gap-2 mb-2">
-                <span class="text-[11px] font-medium text-stone-300">Código QR</span>
-                <div class="flex items-center gap-2">
-                  <label class="text-[11px] px-2 py-1 rounded bg-stone-800 hover:bg-stone-700 text-stone-200 cursor-pointer">
-                    Adjuntar QR
-                    <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="handleQrFile(this)" />
-                  </label>
-                  <button type="button" onclick="clearQr(this)" class="pm-clear-qr text-[11px] px-2 py-1 rounded bg-red-900/40 text-red-200 hover:bg-red-800/50 ${m.qr_data_url ? "" : "hidden"}">Quitar</button>
-                </div>
-              </div>
-              <input type="hidden" class="pm-qr-data" value="${escapeHtml(m.qr_data_url || "")}" />
-              <div class="pm-qr-preview flex items-center justify-center min-h-[84px] rounded border border-dashed border-stone-800 bg-stone-900/60 p-2">
-                ${
-                  m.qr_data_url
-                    ? `<img src="${escapeHtml(m.qr_data_url)}" alt="QR ${escapeHtml(m.name)}" class="max-h-32 rounded bg-white p-1" />`
-                    : `<span class="text-[11px] text-stone-500">Sin QR adjunto</span>`
-                }
-              </div>
-            </div>
+            ${qrSectionHtml}
           </div>
         </div>
 

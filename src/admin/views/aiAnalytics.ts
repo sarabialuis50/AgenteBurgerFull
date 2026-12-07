@@ -318,6 +318,7 @@ export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = 
     serviceChannels: data.serviceChannels,
     byCategory: data.byCategory,
     ledgerOrders: data.ledgerOrders,
+    aiEngine: data.aiEngine,
   };
 
   return `
@@ -636,7 +637,7 @@ export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = 
       <!-- TAB 4: CONSULTOR & ASESOR IA                                      -->
       <!-- ================================================================= -->
       <section data-bi-panel="consultor" class="${activeTab === "consultor" ? "" : "hidden"} grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- Left: Interactive AI Consultant Chat -->
+        <!-- Left: Interactive AI Consultant Chat (Exclusivo DeepSeek) -->
         <div class="lg:col-span-7 xl:col-span-8 flex flex-col h-[660px] bg-stone-900 rounded-2xl border border-stone-800 overflow-hidden">
           <div class="px-5 py-3.5 h-[68px] shrink-0 border-b border-orange-500/20 flex items-center justify-between bg-gradient-to-r from-orange-600/90 via-amber-600/85 to-orange-700/90 text-white">
             <div class="flex items-center gap-3 min-w-0">
@@ -644,17 +645,26 @@ export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = 
                 <i data-lucide="sparkles" class="w-4 h-4"></i>
               </div>
               <div class="min-w-0">
-                <div class="flex items-center gap-2 flex-wrap">
+                <div class="flex items-center gap-2 flex-nowrap">
                   <h3 class="font-bold text-sm truncate">Consultor IA &amp; Auditor de Negocio</h3>
-                  <span class="px-2 py-0.5 rounded-full bg-black/25 border border-white/20 text-[9px] font-bold uppercase">En Línea · Datos en Vivo</span>
+                  <span class="px-2 py-0.5 rounded-full bg-black/30 border border-white/25 text-[9px] font-bold uppercase whitespace-nowrap shrink-0">DeepSeek · ${escapeHtml(data.aiEngine.model)}</span>
                 </div>
-                <p class="text-[11px] text-orange-100 truncate">Especialista contable, rentabilidad dual (Oculta + Local) y conversión.</p>
+                <p class="text-[11px] text-orange-100 truncate">Motor DeepSeek exclusivo para BI contable, rentabilidad dual y conversión.</p>
               </div>
             </div>
-            <button type="button" id="bi-chat-reset" title="Reiniciar chat" class="p-2 rounded-lg text-white/80 hover:text-white hover:bg-white/15 transition cursor-pointer">
+            <button type="button" id="bi-chat-reset" title="Reiniciar chat" class="p-2 rounded-lg text-white/80 hover:text-white hover:bg-white/15 transition cursor-pointer shrink-0">
               <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
             </button>
           </div>
+
+          ${
+            !data.aiEngine.configured
+              ? `<div class="px-4 py-2 bg-sky-500/10 border-b border-sky-500/25 flex items-center justify-between gap-2 text-[11px] text-sky-200 shrink-0">
+                  <span class="truncate">Motor <strong>DeepSeek (${escapeHtml(data.aiEngine.model)})</strong> asignado a Análisis IA (modo analítico local activo hasta configurar API Key).</span>
+                  <a href="/admin/settings" class="font-bold text-sky-300 hover:text-sky-200 underline whitespace-nowrap shrink-0">Configurar DeepSeek →</a>
+                </div>`
+              : ""
+          }
 
           <div id="bi-chat-messages" class="flex-1 p-4 overflow-y-auto space-y-3.5 bg-stone-950/60"></div>
 
@@ -711,24 +721,9 @@ export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = 
             </div>
 
             <div class="space-y-2.5 flex-1">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">Recomendaciones Prioritarias</span>
-
-              <div class="p-3 rounded-xl bg-blue-500/10 border border-blue-500/25 flex items-start gap-2.5">
-                <i data-lucide="share-2" class="w-4 h-4 text-blue-400 shrink-0 mt-0.5"></i>
-                <div>
-                  <h4 class="text-xs font-bold text-blue-300">Desempeño por Canal de Origen</h4>
-                  <p class="text-[11px] text-stone-300 leading-snug mt-0.5">${escapeHtml(topChannelSummary)}</p>
-                </div>
-              </div>
-
-              <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5">
-                <i data-lucide="wallet" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
-                <div>
-                  <h4 class="text-xs font-bold text-amber-300">Balance Cocina Oculta &amp; Local</h4>
-                  <p class="text-[11px] text-stone-300 leading-snug mt-0.5">
-                    Cocina Oculta suma ${escapeHtml(fmt(kpis.ventasOculta))} (${kpis.pedidosOculta} ped.) y Local suma ${escapeHtml(fmt(kpis.ventasLocal))} (${kpis.pedidosLocal} ped. · ${kpis.pedidosQrMesa} por QR).
-                  </p>
-                </div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-stone-500">Recomendaciones Prioritarias</span>
+                <span class="text-[10px] font-mono text-emerald-400/80">DeepSeek BI</span>
               </div>
 
               ${
@@ -745,13 +740,33 @@ export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = 
                   : ""
               }
 
-              <div class="p-3 rounded-xl bg-purple-500/10 border border-purple-500/25 flex items-start gap-2.5">
-                <i data-lucide="qr-code" class="w-4 h-4 text-purple-400 shrink-0 mt-0.5"></i>
-                <div>
-                  <h4 class="text-xs font-bold text-purple-300">Carta QR en Mesas &amp; Venta Cruzada</h4>
-                  <p class="text-[11px] text-stone-300 leading-snug mt-0.5">
-                    Imprime los QR de tus ${kpis.mesasTotales} mesa(s) en Mesas → QR Mesa para recibir comandas directas en /cocina/local sin esperar al mesero.
-                  </p>
+              <div id="bi-dynamic-recs" class="space-y-2.5">
+                <div class="p-3 rounded-xl bg-blue-500/10 border border-blue-500/25 flex items-start gap-2.5">
+                  <i data-lucide="share-2" class="w-4 h-4 text-blue-400 shrink-0 mt-0.5"></i>
+                  <div>
+                    <h4 class="text-xs font-bold text-blue-300">Desempeño por Canal de Origen</h4>
+                    <p class="text-[11px] text-stone-300 leading-snug mt-0.5">${escapeHtml(topChannelSummary)}</p>
+                  </div>
+                </div>
+
+                <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5">
+                  <i data-lucide="wallet" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
+                  <div>
+                    <h4 class="text-xs font-bold text-amber-300">Balance Cocina Oculta &amp; Local</h4>
+                    <p class="text-[11px] text-stone-300 leading-snug mt-0.5">
+                      Cocina Oculta suma ${escapeHtml(fmt(kpis.ventasOculta))} (${kpis.pedidosOculta} ped.) y Local suma ${escapeHtml(fmt(kpis.ventasLocal))} (${kpis.pedidosLocal} ped. · ${kpis.pedidosQrMesa} por QR).
+                    </p>
+                  </div>
+                </div>
+
+                <div class="p-3 rounded-xl bg-purple-500/10 border border-purple-500/25 flex items-start gap-2.5">
+                  <i data-lucide="qr-code" class="w-4 h-4 text-purple-400 shrink-0 mt-0.5"></i>
+                  <div>
+                    <h4 class="text-xs font-bold text-purple-300">Carta QR en Mesas &amp; Venta Cruzada</h4>
+                    <p class="text-[11px] text-stone-300 leading-snug mt-0.5">
+                      Imprime los QR de tus ${kpis.mesasTotales} mesa(s) en Mesas → QR Mesa para recibir comandas directas en /cocina/local sin esperar al mesero.
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1076,7 +1091,7 @@ export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = 
         const voiceBtn = document.getElementById("bi-voice-btn");
         const reanalyzeBtn = document.getElementById("bi-reanalyze-btn");
 
-        const welcomeText = "¡Hola! Soy tu Consultor IA y Auditor Dual (Cocina Oculta + Local Físico) para " + DATA.restaurantName + ".\\n\\nTengo acceso en tiempo real a los domicilios de Cocina Oculta, las comandas QR y mesas del Local Físico, rendimiento por red social, platos más rentables y costo del agente IA.\\n\\n¿En qué decisión contable, operativa o comercial te puedo ayudar hoy?";
+        const welcomeText = "¡Hola! Soy tu Consultor IA y Auditor Dual (Cocina Oculta + Local Físico) para " + DATA.restaurantName + ", impulsado exclusivamente por **DeepSeek (" + (DATA.aiEngine && DATA.aiEngine.model ? DATA.aiEngine.model : "deepseek-chat") + ")**.\\n\\nTengo acceso en tiempo real a los domicilios de Cocina Oculta, las comandas QR y mesas del Local Físico, rendimiento por red social, platos más rentables y costos operativos.\\n\\n¿En qué decisión contable, operativa o comercial te puedo ayudar hoy?";
         let chatHistory = [{ id: "welcome", role: "assistant", content: welcomeText, time: new Date() }];
         let isSending = false;
         let speakingId = null;
@@ -1206,9 +1221,93 @@ export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = 
             renderChat();
           });
         }
+        const dynamicRecsEl = document.getElementById("bi-dynamic-recs");
+        const TONE_STYLES = {
+          blue: {
+            box: "bg-blue-500/10 border-blue-500/25",
+            icon: "share-2",
+            iconCls: "text-blue-400",
+            titleCls: "text-blue-300",
+          },
+          amber: {
+            box: "bg-amber-500/10 border-amber-500/25",
+            icon: "wallet",
+            iconCls: "text-amber-400",
+            titleCls: "text-amber-300",
+          },
+          purple: {
+            box: "bg-purple-500/10 border-purple-500/25",
+            icon: "qr-code",
+            iconCls: "text-purple-400",
+            titleCls: "text-purple-300",
+          },
+        };
+
+        function renderDynamicRecs(recs) {
+          if (!dynamicRecsEl || !Array.isArray(recs) || recs.length === 0) return;
+          dynamicRecsEl.innerHTML = recs
+            .map((r) => {
+              const st = TONE_STYLES[r.tone] || TONE_STYLES.blue;
+              return (
+                '<div class="p-3 rounded-xl border flex items-start gap-2.5 ' + st.box + '">' +
+                  '<i data-lucide="' + st.icon + '" class="w-4 h-4 shrink-0 mt-0.5 ' + st.iconCls + '"></i>' +
+                  '<div>' +
+                    '<h4 class="text-xs font-bold ' + st.titleCls + '">' + esc(r.title) + '</h4>' +
+                    '<p class="text-[11px] text-stone-300 leading-snug mt-0.5">' + esc(r.detail) + '</p>' +
+                  '</div>' +
+                '</div>'
+              );
+            })
+            .join("");
+          if (window.lucide) lucide.createIcons();
+        }
+
         if (reanalyzeBtn) {
-          reanalyzeBtn.addEventListener("click", () => {
-            sendChatMessage("Hazme un balance contable y diagnóstico gerencial comparando Cocina Oculta, Local Físico y pedidos QR.");
+          reanalyzeBtn.addEventListener("click", async () => {
+            if (isSending) return;
+            chatHistory.push({
+              id: String(Date.now()),
+              role: "user",
+              content: "Re-analizar negocio con DeepSeek: balance contable, Cocina Oculta vs Local y recomendaciones prioritarias.",
+              time: new Date(),
+            });
+            isSending = true;
+            reanalyzeBtn.disabled = true;
+            reanalyzeBtn.classList.add("opacity-70");
+            renderChat();
+
+            try {
+              const res = await fetch("/admin/ai-analytics/insights", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  period: DATA.period,
+                  kitchen: DATA.kitchenFilter,
+                }),
+              });
+              const json = await res.json();
+              if (Array.isArray(json.recommendations)) {
+                renderDynamicRecs(json.recommendations);
+              }
+              chatHistory.push({
+                id: String(Date.now() + 1),
+                role: "assistant",
+                content: json.summaryReply || "Diagnóstico actualizado con DeepSeek.",
+                time: new Date(),
+              });
+            } catch {
+              chatHistory.push({
+                id: String(Date.now() + 1),
+                role: "assistant",
+                content: "Error de conexión al re-analizar el negocio con DeepSeek.",
+                time: new Date(),
+              });
+            } finally {
+              isSending = false;
+              reanalyzeBtn.disabled = false;
+              reanalyzeBtn.classList.remove("opacity-70");
+              renderChat();
+            }
           });
         }
         if (voiceBtn) {

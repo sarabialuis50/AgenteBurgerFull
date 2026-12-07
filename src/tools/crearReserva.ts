@@ -6,7 +6,6 @@ import { ReservationsRepo } from "../db/reservations";
 import { TablesRepo, type RestaurantTableRow } from "../db/tables";
 import { loadRestaurantConfig } from "../config";
 import { getNowInTimezone, isTimeInsideDay } from "./consultarHorario";
-import { notifyOwner } from "../notifications/owner";
 
 const WEEKDAY_FROM_UTC = [
   "domingo",
@@ -135,16 +134,6 @@ export async function createValidatedReservation(
     partySize: input.personas,
     notes: input.notas,
   });
-
-  const tableLabel = assignedTable
-    ? `${assignedTable.name} (${assignedTable.zone}, cap. ${assignedTable.capacity})`
-    : "Sin mesa específica";
-
-  await notifyOwner(
-    env,
-    `Nueva reserva · ${cfg.restaurantName}`,
-    `Cliente: ${input.nombre}\nPersonas: ${input.personas}\nFecha: ${fecha} ${hora}\nMesa: ${tableLabel}${input.telefono ? `\nTel: ${input.telefono}` : ""}${input.notas ? `\nNotas: ${input.notas}` : ""}`,
-  );
 
   return {
     ok: true,

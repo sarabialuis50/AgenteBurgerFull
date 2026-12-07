@@ -26,10 +26,14 @@ export async function triggerHandoff(
   await convs.pause(conversationId, cfg.takeoverMinutes, ticketId);
 
   const conv = await convs.getById(conversationId);
+  const panelUrl = env.DASHBOARD_BASE_URL?.trim()
+    ? `\nPanel: ${env.DASHBOARD_BASE_URL.trim().replace(/\/$/, "")}/admin/conversations?id=${encodeURIComponent(conversationId)}`
+    : "";
   await notifyOwner(
     env,
     `Atención humana requerida · ${cfg.restaurantName}`,
-    `Canal: ${conv?.channel ?? "?"}\nCliente: ${conv?.display_name || conv?.channel_user_id || conversationId}\nMotivo: ${reason}${summary ? `\nResumen: ${summary}` : ""}\nTicket: ${ticketId}`,
+    `Canal: ${conv?.channel ?? "?"}\nCliente: ${conv?.display_name || conv?.channel_user_id || conversationId}\nMotivo: ${reason}${summary ? `\nResumen: ${summary}` : ""}\nTicket: ${ticketId}${panelUrl}`,
+    { cfg },
   );
 
   return { ticketId, pausedMinutes: cfg.takeoverMinutes };

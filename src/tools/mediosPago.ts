@@ -24,12 +24,12 @@ export function consultarMediosPagoTool(
 ) {
   return tool({
     description:
-      "Consulta los medios de pago activos (Nequi, Daviplata, Bre-B, Cuentas de Ahorro, Bold, PayPal, Otros) con número de cuenta, instrucciones, enlace a tarjeta interactiva (para copiar número y ver QR) y adjunta automáticamente la imagen del QR cuando el cliente elige un medio específico.",
+      "Consulta los medios de pago activos (Efectivo, Nequi, Daviplata, Bre-B, Cuentas de Ahorro, Bold, Otros) con número de cuenta o modalidad, instrucciones, enlace a tarjeta interactiva y adjunta automáticamente la imagen del QR cuando el cliente elige un medio específico.",
     inputSchema: z.object({
       metodo: z
         .string()
         .optional()
-        .describe("Medio de pago elegido por el cliente (ej. Nequi, Daviplata, Bre-B, Ahorros, Bold, PayPal)"),
+        .describe("Medio de pago elegido por el cliente (ej. Efectivo, Nequi, Daviplata, Bre-B, Ahorros, Bold)"),
       total: z
         .number()
         .optional()

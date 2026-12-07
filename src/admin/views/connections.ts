@@ -1,6 +1,7 @@
 import type { Env } from "../../env";
 import type { RestaurantConfig } from "../../config";
 import { escapeHtml } from "../../public/privacy";
+import { getConfiguredHandoffAlertChannels } from "../../notifications/owner";
 
 export interface ChannelConnectionCard {
   id: "web" | "telegram" | "whatsapp" | "instagram" | "messenger";
@@ -147,20 +148,7 @@ export function computeConnectionsStatus(
     hasValue(env.GOOGLE_API_KEY);
   const llmMissing = hasLlmKey ? [] : ["OPENAI_API_KEY (o ANTHROPIC_API_KEY / GOOGLE_API_KEY)"];
 
-  const ownerChannels: string[] = [];
-  if (hasValue(env.TELEGRAM_BOT_TOKEN) && hasValue(env.OWNER_TELEGRAM_CHAT_ID)) {
-    ownerChannels.push("Telegram");
-  }
-  if (
-    hasValue(env.WHATSAPP_ACCESS_TOKEN) &&
-    hasValue(env.WHATSAPP_PHONE_NUMBER_ID) &&
-    hasValue(env.OWNER_WA_NUMBER)
-  ) {
-    ownerChannels.push("WhatsApp");
-  }
-  if (hasValue(env.RESEND_API_KEY) && hasValue(env.OWNER_EMAIL)) {
-    ownerChannels.push("Email");
-  }
+  const ownerAlerts = getConfiguredHandoffAlertChannels(env, cfg);
 
   const kbVectorConnected = Boolean(env.KB && env.AI);
 
@@ -174,16 +162,13 @@ export function computeConnectionsStatus(
       missing: llmMissing,
     },
     {
-      name: "Alertas al dueño (Reservas / Pedidos / Handoff)",
-      connected: ownerChannels.length > 0,
+      name: "Alertas externas al Admin (Solo Transferencia a Humano)",
+      connected: ownerAlerts.active.length > 0,
       detail:
-        ownerChannels.length > 0
-          ? `Notificando por: ${ownerChannels.join(", ")}`
-          : "Opcional: no hay canal de aviso al dueño configurado.",
-      missing:
-        ownerChannels.length > 0
-          ? []
-          : ["OWNER_TELEGRAM_CHAT_ID", "OWNER_WA_NUMBER", "RESEND_API_KEY + OWNER_EMAIL"],
+        ownerAlerts.active.length > 0
+          ? `Solo transferencias a humano por: ${ownerAlerts.active.join(", ")}`
+          : "Opcional: configúralo en Configuración → Alertas Externas (pedidos y reservas se avisan en el panel).",
+      missing: ownerAlerts.missing,
     },
     {
       name: "Base de Conocimiento (Vectorize + Workers AI)",

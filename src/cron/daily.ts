@@ -5,7 +5,6 @@ import { MessagesRepo } from "../db/messages";
 import { purgeExpiredDedup } from "../db/dedup";
 import { pickAdapter } from "../channels/router";
 import type { ChannelId } from "../channels/types";
-import { notifyOwner } from "../notifications/owner";
 import { detectImprovements, runCopilotAutoApply } from "../improvements/engine";
 
 const RETENTION_MS = 365 * 24 * 3600_000;
@@ -113,38 +112,7 @@ export async function runDailyCron(env: Env, now = Date.now()): Promise<DailyCro
     }
   }
 
-  // 4. Reporte diario al dueño
-  const since24h = now - 24 * 3600_000;
-  const stats = await db.first<{
-    convs: number;
-    msgs: number;
-    orders: number;
-    reservations: number;
-    openTickets: number;
-  }>(
-    `SELECT
-       (SELECT COUNT(*) FROM conversations WHERE last_message_at > ?) as convs,
-       (SELECT COUNT(*) FROM messages WHERE created_at > ?) as msgs,
-       (SELECT COUNT(*) FROM orders WHERE created_at > ?) as orders,
-       (SELECT COUNT(*) FROM reservations WHERE created_at > ?) as reservations,
-       (SELECT COUNT(*) FROM tickets WHERE status = 'abierto') as openTickets`,
-    [since24h, since24h, since24h, since24h],
-  );
-
-  await notifyOwner(
-    env,
-    `Reporte diario · ${cfg.restaurantName}`,
-    [
-      `Conversaciones activas (24h): ${stats?.convs ?? 0}`,
-      `Mensajes procesados (24h): ${stats?.msgs ?? 0}`,
-      `Pedidos nuevos (24h): ${stats?.orders ?? 0}`,
-      `Reservas nuevas (24h): ${stats?.reservations ?? 0}`,
-      `Tickets abiertos: ${stats?.openTickets ?? 0}`,
-      `Purga > 12 meses: ${purgedMessages} mensajes`,
-    ].join("\n"),
-  );
-
-  // 5. Autoevaluación nocturna y auto-aplicación en modo copiloto
+  // 4. Autoevaluación nocturna y auto-aplicación en modo copiloto
   try {
     await detectImprovements(env, 14, now);
     await runCopilotAutoApply(env);

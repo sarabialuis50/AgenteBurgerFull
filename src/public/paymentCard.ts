@@ -29,13 +29,20 @@ export function renderPaymentCardPage(opts: {
          </div>`
       : "";
 
-  const accountBlock = method.account_number
+  const isCash = method.slug.toLowerCase() === "efectivo";
+
+  const accountBlock = isCash
     ? `<div class="account-box">
-         <div class="label">${escapeHtml(method.account_label || "Número / Cuenta")}</div>
-         <div id="accNumber" class="acc-number">${escapeHtml(method.account_number)}</div>
-         <button type="button" id="copyBtn" class="copy-btn" onclick="copyAccount()">Copiar número / cuenta</button>
+         <div class="label">${escapeHtml(method.account_label || "Modalidad")}</div>
+         <div class="acc-number" style="font-size:18px; margin-bottom:4px;">${escapeHtml(method.account_number || "Contra entrega o en caja")}</div>
        </div>`
-    : `<div class="account-box"><div class="muted">Número o cuenta aún no configurado.</div></div>`;
+    : method.account_number
+      ? `<div class="account-box">
+           <div class="label">${escapeHtml(method.account_label || "Número / Cuenta")}</div>
+           <div id="accNumber" class="acc-number">${escapeHtml(method.account_number)}</div>
+           <button type="button" id="copyBtn" class="copy-btn" onclick="copyAccount()">Copiar número / cuenta</button>
+         </div>`
+      : `<div class="account-box"><div class="muted">Número o cuenta aún no configurado.</div></div>`;
 
   const qrBlock = hasQr
     ? `<div class="qr-box">
@@ -78,7 +85,11 @@ export function renderPaymentCardPage(opts: {
   <div class="card">
     <div class="rest">${escapeHtml(restaurantName)}</div>
     <h1>Pagar con ${escapeHtml(method.name)}</h1>
-    ${method.holder_name ? `<div class="holder">Titular: <strong>${escapeHtml(method.holder_name)}</strong></div>` : '<div class="holder"></div>'}
+    ${
+      method.holder_name
+        ? `<div class="holder">${isCash ? "Aplica en" : "Titular"}: <strong>${escapeHtml(method.holder_name)}</strong></div>`
+        : '<div class="holder"></div>'
+    }
     ${inactiveBanner}
     ${totalBlock}
     ${accountBlock}

@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { isAdminAuthenticated } from "../admin/auth";
+import { resolveAdminUser } from "../admin/auth";
+import { userCan } from "../admin/permissions";
 import { hmacSha256Hex, timingSafeEqual } from "../channels/crypto";
 import type { RestaurantConfig } from "../config";
 import type { KitchenStation } from "../db/orders";
@@ -69,7 +70,10 @@ export async function isKitchenAuthorized(
   if (getCookie(c, kitchenLockCookieName(station)) === "1") {
     return false;
   }
-  return isAdminAuthenticated(c);
+  const user = await resolveAdminUser(c);
+  if (!user) return false;
+  const required = station === "cocina_oculta" ? "kds-oculta" : "kds-local";
+  return userCan(user, required);
 }
 
 export async function setKitchenSessionCookie(

@@ -15,10 +15,13 @@ INSTAGRAM_ACCESS_TOKEN=
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_WEBHOOK_SECRET=
 
-# LLM (OpenAI principal, Anthropic/Google opcionales)
+# LLM Chat del Agente (OpenAI exclusivo para mensajes de clientes, Anthropic/Google opcionales)
 OPENAI_API_KEY=
 ANTHROPIC_API_KEY=
 GOOGLE_API_KEY=
+
+# Motor de Análisis IA / BI (DeepSeek exclusivo para Consultor & Diagnóstico IA)
+DEEPSEEK_API_KEY=
 
 # Panel administrativo (/admin, usuario: admin)
 DASHBOARD_PASSWORD=

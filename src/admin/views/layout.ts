@@ -1,4 +1,5 @@
 import { escapeHtml } from "../../public/privacy";
+import { userCan, type AdminSessionUser } from "../permissions";
 
 export type AdminTab =
   | "overview"
@@ -13,6 +14,7 @@ export type AdminTab =
   | "improvements"
   | "connections"
   | "settings"
+  | "users"
   | "metrics"
   | "ai-analytics"
   | "costs";
@@ -82,6 +84,13 @@ const SETTINGS_ITEM: NavItem = {
   icon: "sliders-horizontal",
 };
 
+const USERS_ITEM: NavItem = {
+  id: "users",
+  label: "Usuarios",
+  href: "/admin/users",
+  icon: "users",
+};
+
 const BASE_STYLE = `<style>
   *, *::before, *::after { box-sizing: border-box; }
   html, body {
@@ -113,6 +122,9 @@ function findBreadcrumb(activeTab: AdminTab, fallbackTitle: string): { group: st
   if (activeTab === SETTINGS_ITEM.id) {
     return { group: "Sistema", label: SETTINGS_ITEM.label };
   }
+  if (activeTab === USERS_ITEM.id) {
+    return { group: "Sistema", label: USERS_ITEM.label };
+  }
   return { group: "Panel", label: fallbackTitle };
 }
 
@@ -123,10 +135,12 @@ export function renderAdminLayout(opts: {
   body: string;
   extraHead?: string;
   botActive?: boolean;
+  user?: AdminSessionUser;
 }): string {
   const botDisplayName = `${opts.restaurantName} Bot`;
   const crumb = findBreadcrumb(opts.activeTab, opts.title);
   const isBotOnline = opts.botActive !== false;
+  const can = (sec: string) => userCan(opts.user, sec);
 
   const renderItem = (item: NavItem, bold = false) => {
     const active = item.id === opts.activeTab;
@@ -149,14 +163,38 @@ export function renderAdminLayout(opts: {
     </a>`;
   };
 
-  const sectionsHtml = NAV_SECTIONS.map(
-    (sec) => `<div class="mb-3">
+  const sectionsHtml = NAV_SECTIONS.map((sec) => {
+    const visibleItems = sec.items.filter((item) => can(item.id));
+    if (visibleItems.length === 0) return "";
+    return `<div class="mb-3">
       <div class="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-500">${escapeHtml(sec.title)}</div>
       <div class="space-y-0.5">
-        ${sec.items.map((item) => renderItem(item)).join("")}
+        ${visibleItems.map((item) => renderItem(item)).join("")}
       </div>
-    </div>`,
-  ).join("");
+    </div>`;
+  }).join("");
+
+  const systemItems: string[] = [];
+  if (can(SETTINGS_ITEM.id)) systemItems.push(renderItem(SETTINGS_ITEM, true));
+  if (can(USERS_ITEM.id)) systemItems.push(renderItem(USERS_ITEM, true));
+  const systemSectionHtml =
+    systemItems.length > 0
+      ? `<div class="mt-2 pt-2 border-t border-stone-800/80 space-y-0.5">${systemItems.join("")}</div>`
+      : "";
+
+  const canHandoffNotif = can("conversations") || can("overview");
+  const canOrdersNotif = can("orders");
+  const canReservationsNotif = can("reservations");
+  const canAnyNotif = canHandoffNotif || canOrdersNotif || canReservationsNotif;
+
+  const profileTitle = opts.user ? opts.user.displayName : botDisplayName;
+  const profileSub = opts.user ? `${opts.user.roleLabel} · @${opts.user.username}` : "Sesión activa";
+
+  const botPillInner = `<span class="w-2 h-2 rounded-full ${isBotOnline ? "bg-emerald-400" : "bg-amber-400"}"></span>
+          <span>${isBotOnline ? "BOT EN LÍNEA" : "BOT EN PAUSA"}</span>`;
+  const botPillHtml = can("agent-settings")
+    ? `<a href="/admin/agent-settings" class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-stone-900 border border-stone-800 hover:border-stone-700 text-[11px] font-mono text-stone-200 shrink-0 transition">${botPillInner}</a>`
+    : `<span class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-stone-900 border border-stone-800 text-[11px] font-mono text-stone-200 shrink-0">${botPillInner}</span>`;
 
   return `<!doctype html>
 <html lang="es">
@@ -186,21 +224,19 @@ export function renderAdminLayout(opts: {
 
     <nav class="flex-1 md:overflow-y-auto px-2.5 py-2">
       ${sectionsHtml}
-      <div class="mt-2 pt-2 border-t border-stone-800/80">
-        ${renderItem(SETTINGS_ITEM, true)}
-      </div>
+      ${systemSectionHtml}
     </nav>
 
     <div class="shrink-0 border-t border-stone-800 p-3 space-y-2.5 bg-stone-900/95">
       <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-stone-950/80 border border-stone-800">
         <div class="w-7 h-7 rounded-md bg-orange-500/15 border border-orange-500/30 flex items-center justify-center shrink-0 text-orange-400">
-          <i data-lucide="bot" class="w-3.5 h-3.5"></i>
+          <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
         </div>
         <div class="min-w-0 flex-1">
-          <div class="text-xs font-semibold text-stone-100 truncate">${escapeHtml(botDisplayName)}</div>
+          <div class="text-xs font-semibold text-stone-100 truncate">${escapeHtml(profileTitle)}</div>
           <div class="flex items-center gap-1.5 text-[10px] text-emerald-400">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
-            <span class="truncate">Sesión activa</span>
+            <span class="truncate">${escapeHtml(profileSub)}</span>
           </div>
         </div>
       </div>
@@ -216,10 +252,56 @@ export function renderAdminLayout(opts: {
       <div class="min-w-0">
         <div class="text-[10px] font-mono uppercase tracking-[0.16em] text-stone-500 truncate">${escapeHtml(crumb.group)} / ${escapeHtml(crumb.label)}</div>
       </div>
-      <a href="/admin/agent-settings" class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-stone-900 border border-stone-800 hover:border-stone-700 text-[11px] font-mono text-stone-200 shrink-0 transition">
-        <span class="w-2 h-2 rounded-full ${isBotOnline ? "bg-emerald-400" : "bg-amber-400"}"></span>
-        <span>${isBotOnline ? "BOT EN LÍNEA" : "BOT EN PAUSA"}</span>
-      </a>
+      <div class="flex items-center gap-2 shrink-0">
+        ${
+          canAnyNotif
+            ? `<button type="button" id="admin-sound-btn" title="Activar o silenciar sonido de alertas"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-stone-900 border border-stone-800 hover:border-stone-700 text-emerald-400 cursor-pointer transition">
+                <i data-lucide="volume-2" class="w-4 h-4"></i>
+              </button>
+
+              <div id="admin-notif-wrap" class="relative">
+                <button type="button" id="admin-notif-btn" title="Alertas de transferencia a humano, pedidos y reservas"
+                  class="relative inline-flex items-center justify-center w-8 h-8 rounded-lg bg-stone-900 border border-stone-800 hover:border-stone-700 text-stone-200 cursor-pointer transition">
+                  <i data-lucide="bell" class="w-4 h-4"></i>
+                  <span id="admin-notif-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow">0</span>
+                </button>
+
+                <div id="admin-notif-dropdown" class="hidden absolute right-0 top-full mt-2 w-[360px] max-w-[calc(100vw-2rem)] bg-stone-900 border border-stone-700 rounded-xl shadow-2xl overflow-hidden z-50">
+                  <div class="px-3.5 py-2.5 border-b border-stone-800 flex items-center justify-between gap-2 bg-stone-950/80">
+                    <span class="text-xs font-bold text-stone-100">Notificaciones del Panel</span>
+                    <div class="flex items-center gap-2 text-[11px]">
+                      <button type="button" id="admin-notif-test-sound" class="text-stone-400 hover:text-stone-100 cursor-pointer">Probar sonido</button>
+                      <span class="text-stone-700">·</span>
+                      <button type="button" id="admin-notif-mark-read" class="text-orange-400 hover:text-orange-300 font-semibold cursor-pointer">Marcar vistas</button>
+                    </div>
+                  </div>
+
+                  <div class="px-2.5 py-2 border-b border-stone-800 flex items-center gap-1.5 bg-stone-900/90 text-[10px] font-semibold">
+                    <button type="button" data-notif-filter="all" class="notif-filter-btn px-2 py-1 rounded-md bg-orange-500/20 text-orange-300 border border-orange-500/40 cursor-pointer">Todas <span data-notif-count="all">0</span></button>
+                    ${canHandoffNotif ? `<button type="button" data-notif-filter="handoff" class="notif-filter-btn px-2 py-1 rounded-md bg-stone-800 text-stone-300 border border-stone-700 cursor-pointer">Humano <span data-notif-count="handoff">0</span></button>` : ""}
+                    ${canOrdersNotif ? `<button type="button" data-notif-filter="order" class="notif-filter-btn px-2 py-1 rounded-md bg-stone-800 text-stone-300 border border-stone-700 cursor-pointer">Pedidos <span data-notif-count="order">0</span></button>` : ""}
+                    ${canReservationsNotif ? `<button type="button" data-notif-filter="reservation" class="notif-filter-btn px-2 py-1 rounded-md bg-stone-800 text-stone-300 border border-stone-700 cursor-pointer">Reservas <span data-notif-count="reservation">0</span></button>` : ""}
+                  </div>
+
+                  <div id="admin-notif-list" class="max-h-96 overflow-y-auto divide-y divide-stone-800/80">
+                    <div class="p-6 text-center text-xs text-stone-400">Cargando notificaciones...</div>
+                  </div>
+
+                  ${
+                    can("settings")
+                      ? `<div class="px-3.5 py-2 border-t border-stone-800 bg-stone-950/70 flex items-center justify-between text-[11px]">
+                          <a href="/admin/settings#alertas-externas" class="text-stone-400 hover:text-orange-300 underline">Configurar alertas externas (Solo transferencia a humano) →</a>
+                        </div>`
+                      : ""
+                  }
+                </div>
+              </div>`
+            : ""
+        }
+
+        ${botPillHtml}
+      </div>
     </header>
 
     <main class="flex-1 p-5 md:p-8 max-w-6xl w-full mx-auto">
@@ -227,6 +309,307 @@ export function renderAdminLayout(opts: {
     </main>
   </div>
 
+  <div id="admin-toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none"></div>
+
+  <script>
+    (function () {
+      var SOUND_KEY = "admin_notif_sound";
+      var SEEN_KEY = "admin_notif_seen_ids";
+      var soundBtn = document.getElementById("admin-sound-btn");
+      var wrap = document.getElementById("admin-notif-wrap");
+      var btn = document.getElementById("admin-notif-btn");
+      var badge = document.getElementById("admin-notif-badge");
+      var dropdown = document.getElementById("admin-notif-dropdown");
+      var listEl = document.getElementById("admin-notif-list");
+      var markReadBtn = document.getElementById("admin-notif-mark-read");
+      var testSoundBtn = document.getElementById("admin-notif-test-sound");
+      var toastBox = document.getElementById("admin-toast-container");
+
+      var currentFilter = "all";
+      var latestItems = [];
+      var latestCounts = { handoffs: 0, orders: 0, reservations: 0, total: 0 };
+      var initialized = false;
+      var knownIds = {};
+
+      function isSoundOn() {
+        try { return localStorage.getItem(SOUND_KEY) !== "0"; } catch (e) { return true; }
+      }
+      function setSoundOn(on) {
+        try { localStorage.setItem(SOUND_KEY, on ? "1" : "0"); } catch (e) {}
+        renderSoundBtn();
+      }
+      function renderSoundBtn() {
+        if (!soundBtn) return;
+        var on = isSoundOn();
+        soundBtn.innerHTML = '<i data-lucide="' + (on ? "volume-2" : "volume-x") + '" class="w-4 h-4"></i>';
+        soundBtn.className = "inline-flex items-center justify-center w-8 h-8 rounded-lg bg-stone-900 border border-stone-800 hover:border-stone-700 cursor-pointer transition " + (on ? "text-emerald-400" : "text-stone-500");
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function getSeenMap() {
+        try {
+          var arr = JSON.parse(localStorage.getItem(SEEN_KEY) || "[]");
+          var map = {};
+          if (Array.isArray(arr)) {
+            for (var i = 0; i < arr.length; i++) map[String(arr[i])] = true;
+          }
+          return map;
+        } catch (e) { return {}; }
+      }
+      function saveSeenMap(map) {
+        try {
+          var keys = Object.keys(map).slice(-150);
+          localStorage.setItem(SEEN_KEY, JSON.stringify(keys));
+        } catch (e) {}
+      }
+      function markSeen(id) {
+        var map = getSeenMap();
+        map[id] = true;
+        saveSeenMap(map);
+      }
+
+      function esc(s) {
+        return String(s == null ? "" : s)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function relTime(ts) {
+        var diffSec = Math.max(0, Math.floor((Date.now() - Number(ts || 0)) / 1000));
+        if (diffSec < 60) return "ahora";
+        var min = Math.floor(diffSec / 60);
+        if (min < 60) return "hace " + min + " min";
+        var hr = Math.floor(min / 60);
+        if (hr < 24) return "hace " + hr + " h";
+        return new Date(ts).toLocaleDateString("es-CO");
+      }
+
+      function kindStyle(kind) {
+        if (kind === "handoff") {
+          return {
+            icon: "user-check",
+            iconCls: "bg-rose-500/20 text-rose-300 border-rose-500/40",
+            badgeCls: "bg-rose-500/15 text-rose-300 border-rose-500/35",
+            toastBorder: "border-rose-500/50",
+          };
+        }
+        if (kind === "order") {
+          return {
+            icon: "shopping-bag",
+            iconCls: "bg-orange-500/20 text-orange-300 border-orange-500/40",
+            badgeCls: "bg-orange-500/15 text-orange-300 border-orange-500/35",
+            toastBorder: "border-orange-500/50",
+          };
+        }
+        return {
+          icon: "calendar-check",
+          iconCls: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
+          badgeCls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/35",
+          toastBorder: "border-emerald-500/50",
+        };
+      }
+
+      function playChime(kind) {
+        if (!isSoundOn()) return;
+        try {
+          var AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          var ctx = new AudioCtx();
+          var tones = kind === "handoff" ? [880, 660, 880] : [587, 784];
+          var now = ctx.currentTime;
+          for (var i = 0; i < tones.length; i++) {
+            var osc = ctx.createOscillator();
+            var gain = ctx.createGain();
+            osc.type = kind === "handoff" ? "triangle" : "sine";
+            osc.frequency.setValueAtTime(tones[i], now + i * 0.14);
+            gain.gain.setValueAtTime(0.001, now + i * 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.14 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.12);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.14);
+            osc.stop(now + i * 0.14 + 0.13);
+          }
+        } catch (e) {}
+      }
+
+      function showToast(item) {
+        if (!toastBox) return;
+        var st = kindStyle(item.kind);
+        var toast = document.createElement("div");
+        toast.className = "pointer-events-auto bg-stone-900 border " + st.toastBorder + " rounded-xl p-3.5 shadow-2xl flex items-start gap-3 transition";
+        toast.innerHTML =
+          '<div class="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ' + st.iconCls + '"><i data-lucide="' + st.icon + '" class="w-4 h-4"></i></div>' +
+          '<a href="' + esc(item.href) + '" class="min-w-0 flex-1 block">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<span class="text-xs font-bold text-stone-100 truncate">' + esc(item.title) + '</span>' +
+            '</div>' +
+            '<p class="text-[11px] text-stone-300 truncate mt-0.5">' + esc(item.subtitle) + '</p>' +
+            '<span class="inline-block mt-1 text-[10px] font-mono px-1.5 py-0.5 rounded border ' + st.badgeCls + '">' + esc(item.badge) + '</span>' +
+          '</a>' +
+          '<button type="button" class="toast-close text-stone-500 hover:text-stone-200 text-sm leading-none px-1 cursor-pointer">&times;</button>';
+        var closeBtn = toast.querySelector(".toast-close");
+        if (closeBtn) closeBtn.addEventListener("click", function () { toast.remove(); });
+        var link = toast.querySelector("a");
+        if (link) link.addEventListener("click", function () { markSeen(item.id); });
+        toastBox.appendChild(toast);
+        if (window.lucide) lucide.createIcons();
+        setTimeout(function () { if (toast.parentNode) toast.remove(); }, 10000);
+      }
+
+      function renderFeed() {
+        var seen = getSeenMap();
+        var unread = 0;
+        for (var i = 0; i < latestItems.length; i++) {
+          if (!seen[latestItems[i].id]) unread++;
+        }
+        if (badge) {
+          if (unread > 0) {
+            badge.textContent = unread > 99 ? "99+" : String(unread);
+            badge.classList.remove("hidden");
+          } else {
+            badge.classList.add("hidden");
+          }
+        }
+
+        var countAllEl = document.querySelector('[data-notif-count="all"]');
+        var countHandoffEl = document.querySelector('[data-notif-count="handoff"]');
+        var countOrderEl = document.querySelector('[data-notif-count="order"]');
+        var countResEl = document.querySelector('[data-notif-count="reservation"]');
+        if (countAllEl) countAllEl.textContent = String(latestCounts.total || 0);
+        if (countHandoffEl) countHandoffEl.textContent = String(latestCounts.handoffs || 0);
+        if (countOrderEl) countOrderEl.textContent = String(latestCounts.orders || 0);
+        if (countResEl) countResEl.textContent = String(latestCounts.reservations || 0);
+
+        document.querySelectorAll(".notif-filter-btn").forEach(function (fb) {
+          var active = fb.getAttribute("data-notif-filter") === currentFilter;
+          fb.className = "notif-filter-btn px-2 py-1 rounded-md border cursor-pointer " +
+            (active ? "bg-orange-500/20 text-orange-300 border-orange-500/40" : "bg-stone-800 text-stone-300 border-stone-700 hover:text-stone-100");
+        });
+
+        if (!listEl) return;
+        var filtered = currentFilter === "all"
+          ? latestItems
+          : latestItems.filter(function (x) { return x.kind === currentFilter; });
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = '<div class="p-6 text-center text-xs text-stone-400">Sin notificaciones pendientes en esta categoría.</div>';
+          return;
+        }
+
+        listEl.innerHTML = filtered
+          .map(function (it) {
+            var st = kindStyle(it.kind);
+            var isNew = !seen[it.id];
+            return '<a href="' + esc(it.href) + '" data-notif-item="' + esc(it.id) + '" class="flex items-start gap-2.5 p-3 hover:bg-stone-800/60 transition ' + (isNew ? "bg-stone-800/30" : "") + '">' +
+              '<div class="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ' + st.iconCls + '"><i data-lucide="' + st.icon + '" class="w-4 h-4"></i></div>' +
+              '<div class="min-w-0 flex-1">' +
+                '<div class="flex items-center justify-between gap-2">' +
+                  '<span class="text-xs font-semibold text-stone-100 truncate">' + esc(it.title) + '</span>' +
+                  (isNew ? '<span class="w-2 h-2 rounded-full bg-rose-400 shrink-0"></span>' : '') +
+                '</div>' +
+                '<p class="text-[11px] text-stone-400 truncate mt-0.5">' + esc(it.subtitle) + '</p>' +
+                '<div class="flex items-center justify-between gap-2 mt-1">' +
+                  '<span class="text-[10px] font-mono px-1.5 py-0.5 rounded border ' + st.badgeCls + '">' + esc(it.badge) + '</span>' +
+                  '<span class="text-[10px] text-stone-500">' + esc(relTime(it.createdAt)) + '</span>' +
+                '</div>' +
+              '</div>' +
+            '</a>';
+          })
+          .join("");
+
+        listEl.querySelectorAll("[data-notif-item]").forEach(function (a) {
+          a.addEventListener("click", function () {
+            markSeen(a.getAttribute("data-notif-item"));
+          });
+        });
+        if (window.lucide) lucide.createIcons();
+      }
+
+      async function pollFeed() {
+        try {
+          var res = await fetch("/admin/notifications/feed", { cache: "no-store" });
+          if (!res.ok) return;
+          var data = await res.json();
+          latestItems = Array.isArray(data.items) ? data.items : [];
+          latestCounts = data.counts || { handoffs: 0, orders: 0, reservations: 0, total: latestItems.length };
+
+          if (!initialized) {
+            for (var i = 0; i < latestItems.length; i++) knownIds[latestItems[i].id] = true;
+            initialized = true;
+          } else {
+            var newItems = [];
+            for (var j = 0; j < latestItems.length; j++) {
+              if (!knownIds[latestItems[j].id]) {
+                knownIds[latestItems[j].id] = true;
+                newItems.push(latestItems[j]);
+              }
+            }
+            if (newItems.length > 0) {
+              var hasHandoff = newItems.some(function (n) { return n.kind === "handoff"; });
+              playChime(hasHandoff ? "handoff" : "order");
+              for (var k = 0; k < Math.min(3, newItems.length); k++) {
+                showToast(newItems[k]);
+              }
+            }
+          }
+          renderFeed();
+        } catch (e) {}
+      }
+
+      if (soundBtn) {
+        renderSoundBtn();
+        soundBtn.addEventListener("click", function () {
+          setSoundOn(!isSoundOn());
+          if (isSoundOn()) playChime("order");
+        });
+      }
+
+      if (testSoundBtn) {
+        testSoundBtn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          playChime("handoff");
+        });
+      }
+
+      if (btn && dropdown) {
+        btn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          dropdown.classList.toggle("hidden");
+        });
+        document.addEventListener("click", function (e) {
+          if (wrap && !wrap.contains(e.target)) {
+            dropdown.classList.add("hidden");
+          }
+        });
+      }
+
+      if (markReadBtn) {
+        markReadBtn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          var seen = getSeenMap();
+          for (var i = 0; i < latestItems.length; i++) seen[latestItems[i].id] = true;
+          saveSeenMap(seen);
+          renderFeed();
+        });
+      }
+
+      document.querySelectorAll(".notif-filter-btn").forEach(function (fb) {
+        fb.addEventListener("click", function (e) {
+          e.stopPropagation();
+          currentFilter = fb.getAttribute("data-notif-filter") || "all";
+          renderFeed();
+        });
+      });
+
+      if (btn) {
+        pollFeed();
+        setInterval(pollFeed, 10000);
+      }
+    })();
+  </script>
   <script>if (window.lucide) lucide.createIcons();</script>
 </body>
 </html>`;

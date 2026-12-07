@@ -29,6 +29,19 @@ export interface PaymentMethodInput {
 
 export const DEFAULT_COLOMBIA_PAYMENTS: Omit<PaymentMethodRow, "updated_at">[] = [
   {
+    id: "pm-efectivo",
+    slug: "efectivo",
+    name: "Efectivo",
+    account_label: "Modalidad / Cambio disponible",
+    account_number: "Contra entrega o en caja",
+    holder_name: "Domicilios y Local Físico",
+    instructions: "Paga en efectivo al recibir tu domicilio o en la caja del local. Si necesitas cambio para un billete grande, indícanos de cuánto por este chat.",
+    qr_data_url: null,
+    enabled: 0,
+    accent_color: "#16A34A",
+    sort: 0,
+  },
+  {
     id: "pm-nequi",
     slug: "nequi",
     name: "Nequi",
@@ -93,19 +106,6 @@ export const DEFAULT_COLOMBIA_PAYMENTS: Omit<PaymentMethodRow, "updated_at">[] =
     accent_color: "#FF2947",
     sort: 5,
   },
-  {
-    id: "pm-paypal",
-    slug: "paypal",
-    name: "PayPal",
-    account_label: "Usuario / Link PayPal",
-    account_number: "",
-    holder_name: "",
-    instructions: "Envía tu pago vía PayPal y compártenos el comprobante por este medio.",
-    qr_data_url: null,
-    enabled: 0,
-    accent_color: "#0070BA",
-    sort: 6,
-  },
 ];
 
 const MAX_QR_DATA_URL_LEN = 950_000; // ~700 KB binarios en base64
@@ -145,8 +145,18 @@ export class PaymentsRepo {
   constructor(private readonly db: Db) {}
 
   async ensureDefaults(): Promise<void> {
-    const row = await this.db.first<{ n: number }>("SELECT COUNT(*) as n FROM payment_methods");
-    if ((row?.n ?? 0) > 0) return;
+    const row = await this.db.first<{ n: number; hasEfectivo: number; hasPaypal: number }>(
+      `SELECT COUNT(*) as n,
+              COALESCE(SUM(CASE WHEN id = 'pm-efectivo' THEN 1 ELSE 0 END), 0) as hasEfectivo,
+              COALESCE(SUM(CASE WHEN id = 'pm-paypal' THEN 1 ELSE 0 END), 0) as hasPaypal
+       FROM payment_methods`,
+    );
+
+    if ((row?.hasPaypal ?? 0) > 0) {
+      await this.db.run("DELETE FROM payment_methods WHERE id = 'pm-paypal'");
+    }
+
+    if ((row?.n ?? 0) > 0 && (row?.hasEfectivo ?? 0) > 0) return;
 
     const now = Date.now();
     await this.db.batch(

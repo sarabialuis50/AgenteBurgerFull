@@ -43,6 +43,7 @@ describe("Análisis IA · Centro Contable & Gerencial BI (Opción B Dual)", () =
     expect(html).toContain("Pedidos QR en Mesas");
     expect(html).toContain("Cocina Oculta");
     expect(html).toContain("Cocina Local");
+    expect(html).toContain("DeepSeek · deepseek-chat");
     expect(html).toContain("animate-ping");
     expect(html).not.toContain("Auditoría en Vivo");
     expect(html).not.toContain("Operación sin Alertas");
@@ -190,7 +191,91 @@ describe("Análisis IA · Centro Contable & Gerencial BI (Opción B Dual)", () =
       ctx.env as any,
     );
     expect(resQr.status).toBe(200);
-    const jsonQr = (await resQr.json()) as { reply: string };
+    const jsonQr = (await resQr.json()) as {
+      reply: string;
+      provider: string;
+      model: string;
+      source: string;
+    };
     expect(jsonQr.reply).toContain("QR en Mesa");
+    expect(jsonQr.provider).toBe("deepseek");
+    expect(jsonQr.model).toBe("deepseek-chat");
+  });
+
+  it("usa exclusivamente DeepSeek en Análisis IA (aislado de OPENAI_API_KEY) y expone POST /admin/ai-analytics/insights + ajustes DeepSeek", async () => {
+    const headers = authHeaders(ctx.env.DASHBOARD_PASSWORD);
+    const db = new Db(ctx.env.DB);
+    const cfg = await loadRestaurantConfig(ctx.env as any);
+
+    // Aunque OPENAI_API_KEY esté presente en ctx.env, Análisis IA solo verifica DEEPSEEK_API_KEY
+    expect(ctx.env.OPENAI_API_KEY).toBeTruthy();
+    const analytics = await computeAiAnalytics(db, cfg, "all", "all", Date.now(), ctx.env as any);
+    expect(analytics.aiEngine.provider).toBe("deepseek");
+    expect(analytics.aiEngine.model).toBe("deepseek-chat");
+    expect(analytics.aiEngine.configured).toBe(false);
+
+    // Endpoint de diagnóstico prioritario con DeepSeek
+    const resInsights = await app.fetch(
+      new Request("http://localhost/admin/ai-analytics/insights", {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ period: "all", kitchen: "all" }),
+      }),
+      ctx.env as any,
+    );
+    expect(resInsights.status).toBe(200);
+    const insightsJson = (await resInsights.json()) as {
+      provider: string;
+      model: string;
+      source: string;
+      recommendations: { title: string; detail: string; tone: string }[];
+      summaryReply: string;
+    };
+    expect(insightsJson.provider).toBe("deepseek");
+    expect(insightsJson.model).toBe("deepseek-chat");
+    expect(insightsJson.recommendations).toHaveLength(3);
+    expect(insightsJson.summaryReply).toContain("Cocina Oculta");
+
+    // Configuración dedicada de DeepSeek en /admin/settings
+    const getSettings = await app.fetch(
+      new Request("http://localhost/admin/settings", { headers }),
+      ctx.env as any,
+    );
+    expect(getSettings.status).toBe(200);
+    const settingsHtml = await getSettings.text();
+    expect(settingsHtml).toContain("Motor DeepSeek");
+    expect(settingsHtml).toContain("deepseek_model");
+    expect(settingsHtml).toContain("deepseek_api_key");
+
+    const form = new URLSearchParams();
+    form.set("deepseek_model", "deepseek-reasoner");
+    form.set("deepseek_api_key", "sk-deepseek-test-123");
+    const postSettings = await app.fetch(
+      new Request("http://localhost/admin/settings", {
+        method: "POST",
+        headers: {
+          ...headers,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: form.toString(),
+      }),
+      ctx.env as any,
+    );
+    expect(postSettings.status).toBe(303);
+
+    const updatedCfg = await loadRestaurantConfig(ctx.env as any);
+    expect(updatedCfg.deepseekModel).toBe("deepseek-reasoner");
+    expect(updatedCfg.deepseekApiKey).toBe("sk-deepseek-test-123");
+
+    const configuredAnalytics = await computeAiAnalytics(
+      db,
+      updatedCfg,
+      "all",
+      "all",
+      Date.now(),
+      ctx.env as any,
+    );
+    expect(configuredAnalytics.aiEngine.configured).toBe(true);
+    expect(configuredAnalytics.aiEngine.model).toBe("deepseek-reasoner");
   });
 });

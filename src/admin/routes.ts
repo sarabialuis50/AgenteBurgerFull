@@ -20,11 +20,24 @@ import {
   runCopilotAutoApply,
 } from "../improvements/engine";
 import { SETTING_KEYS, SettingsRepo, type WeeklySchedule } from "../db/settings";
+import { AdminUsersRepo, toSessionUser } from "../db/users";
 import { deleteKbVectors, indexKbDocument, reindexAllKb } from "../kb/index";
+import { notifyOwner } from "../notifications/owner";
+import { timingSafeEqual } from "../channels/crypto";
 import { chunkReply, pickAdapter } from "../channels/router";
 import type { ChannelId } from "../channels/types";
-import { adminAuthMiddleware, clearAdminSession } from "./auth";
+import {
+  ADMIN_USERNAME,
+  SUPER_ADMIN_USER,
+  adminAuthMiddleware,
+  clearAdminSession,
+  getCurrentAdminUser,
+  renderAdminLoginPage,
+  setAdminSessionCookie,
+} from "./auth";
+import { firstAllowedHref, sanitizePermissions, sectionForPath, userCan } from "./permissions";
 import { renderAdminLayout } from "./views/layout";
+import { renderUsersView } from "./views/users";
 import { renderOverviewView } from "./views/overview";
 import { renderConversationsView } from "./views/conversations";
 import { MENU_SHEETJS_HEAD, renderMenuView } from "./views/menu";
@@ -42,6 +55,7 @@ import { renderCostsView } from "./views/costs";
 import {
   askAiConsultant,
   computeAiAnalytics,
+  generateDeepSeekInsights,
   normalizeKitchenFilter,
   normalizePeriod,
   normalizeTab,
@@ -52,50 +66,136 @@ export const adminApp = new Hono<{ Bindings: Env }>();
 
 adminApp.use("*", adminAuthMiddleware());
 
-adminApp.get("/", (c) => c.redirect("/admin/overview", 302));
+adminApp.get("/login", async (c) => {
+  const cfg = await loadRestaurantConfig(c.env);
+  const next = c.req.query("next") || "/admin";
+  return c.html(renderAdminLoginPage(cfg.restaurantName, { next }));
+});
+
+adminApp.post("/login", async (c) => {
+  const cfg = await loadRestaurantConfig(c.env);
+  const body = await c.req.parseBody();
+  const username = String(body.username ?? "").trim().toLowerCase();
+  const password = String(body.password ?? "");
+  const rawNext = String(body.next ?? "").trim();
+  const safeNext =
+    rawNext.startsWith("/admin/") &&
+    !rawNext.startsWith("//") &&
+    !rawNext.startsWith("/admin/login")
+      ? rawNext
+      : "";
+
+  const masterPass = c.env.DASHBOARD_PASSWORD;
+  if (masterPass && username === ADMIN_USERNAME && timingSafeEqual(password, masterPass)) {
+    await setAdminSessionCookie(c, SUPER_ADMIN_USER);
+    return c.redirect(safeNext || "/admin/overview", 303);
+  }
+
+  try {
+    const row = await new AdminUsersRepo(new Db(c.env.DB)).verifyCredentials(username, password);
+    if (row) {
+      const sessionUser = toSessionUser(row);
+      await setAdminSessionCookie(c, sessionUser);
+      const sec = safeNext ? sectionForPath(safeNext) : null;
+      const target =
+        safeNext && (!sec || userCan(sessionUser, sec))
+          ? safeNext
+          : firstAllowedHref(sessionUser);
+      return c.redirect(target, 303);
+    }
+  } catch {
+    // fallback a error de credenciales
+  }
+
+  return c.html(
+    renderAdminLoginPage(cfg.restaurantName, {
+      error: "Usuario o contraseña incorrectos (o cuenta inactiva).",
+      next: safeNext || "/admin",
+      username,
+    }),
+    401,
+  );
+});
+
+adminApp.get("/", (c) => {
+  const user = getCurrentAdminUser(c);
+  return c.redirect(user ? firstAllowedHref(user) : "/admin/overview", 302);
+});
 
 adminApp.get("/logout", (c) => {
   clearAdminSession(c);
+  const accept = c.req.header("Accept") || "";
+  if (accept.includes("text/html")) {
+    return c.redirect("/admin/login", 302);
+  }
   return c.text("Sesión cerrada", 401);
+});
+
+adminApp.get("/sin-acceso", async (c) => {
+  const cfg = await loadRestaurantConfig(c.env);
+  const user = getCurrentAdminUser(c);
+  return c.html(
+    renderAdminLayout({
+      title: "Sin secciones",
+      activeTab: "overview",
+      restaurantName: cfg.restaurantName,
+      botActive: cfg.botActive,
+      user,
+      body: `<div class="bg-stone-900 border border-stone-800 rounded-xl p-8 text-center space-y-3">
+        <h1 class="text-xl font-bold text-stone-100">Sin secciones habilitadas</h1>
+        <p class="text-sm text-stone-400">Tu cuenta aún no tiene secciones asignadas. Pide al administrador principal que habilite tus permisos en <strong>Usuarios</strong>.</p>
+      </div>`,
+    }),
+  );
 });
 
 adminApp.get("/overview", async (c) => {
   const db = new Db(c.env.DB);
   const cfg = await loadRestaurantConfig(c.env);
   const since24h = Date.now() - 24 * 3600_000;
+  const todayIso = new Intl.DateTimeFormat("en-CA", {
+    timeZone: cfg.timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 
   const counts = await db.first<{
     convs: number;
     leads: number;
     openTickets: number;
-    reservationsToday: number;
     ordersToday: number;
+    pendingOrders: number;
+    pendingOculta: number;
+    pendingLocal: number;
+    reservationsForToday: number;
+    guestsForToday: number;
     activeMenu: number;
+    outOfStock: number;
+    freeTables: number;
+    occupiedTables: number;
+    totalTables: number;
   }>(
     `SELECT
        (SELECT COUNT(*) FROM conversations WHERE last_message_at > ?) as convs,
        (SELECT COUNT(*) FROM leads) as leads,
        (SELECT COUNT(*) FROM tickets WHERE status = 'abierto') as openTickets,
-       (SELECT COUNT(*) FROM reservations WHERE created_at > ?) as reservationsToday,
-       (SELECT COUNT(*) FROM orders WHERE created_at > ?) as ordersToday,
-       (SELECT COUNT(*) FROM menu_items WHERE available = 1) as activeMenu`,
-    [since24h, since24h, since24h],
+       (SELECT COUNT(*) FROM orders WHERE created_at > ? AND status != 'cancelado') as ordersToday,
+       (SELECT COUNT(*) FROM orders WHERE status NOT IN ('entregado', 'cancelado')) as pendingOrders,
+       (SELECT COUNT(*) FROM orders WHERE status NOT IN ('entregado', 'cancelado') AND kitchen_station = 'cocina_oculta') as pendingOculta,
+       (SELECT COUNT(*) FROM orders WHERE status NOT IN ('entregado', 'cancelado') AND kitchen_station = 'cocina_local') as pendingLocal,
+       (SELECT COUNT(*) FROM reservations WHERE date = ? AND status IN ('pendiente', 'confirmada')) as reservationsForToday,
+       (SELECT COALESCE(SUM(party_size), 0) FROM reservations WHERE date = ? AND status IN ('pendiente', 'confirmada')) as guestsForToday,
+       (SELECT COUNT(*) FROM menu_items WHERE available = 1) as activeMenu,
+       (SELECT COUNT(*) FROM menu_items WHERE available = 0) as outOfStock,
+       (SELECT COUNT(*) FROM restaurant_tables WHERE status = 'disponible') as freeTables,
+       (SELECT COUNT(*) FROM restaurant_tables WHERE status IN ('ocupada', 'reservada')) as occupiedTables,
+       (SELECT COUNT(*) FROM restaurant_tables WHERE status != 'inactiva') as totalTables`,
+    [since24h, since24h, todayIso, todayIso],
   );
 
-  const todayUsage = await db.all<{ model_used: string | null; input_tokens: number; output_tokens: number }>(
-    "SELECT model_used, input_tokens, output_tokens FROM messages WHERE role = 'assistant' AND created_at > ?",
-    [since24h],
-  );
-  const iaCostTodayUsd = todayUsage.reduce(
-    (sum, r) => sum + costOfUsage(r.model_used, r.input_tokens, r.output_tokens),
-    0,
-  );
   const recentTickets = await new TicketsRepo(db).listOpen(10);
-  const whatsapp = await getWhatsAppUsage(db, {
-    freeLimit: cfg.waFreeMonthlyLimit,
-    unitCostUsd: cfg.waMsgCostUsd,
-    timezone: cfg.timezone,
-  });
+  const currentUser = getCurrentAdminUser(c);
 
   return c.html(
     renderAdminLayout({
@@ -103,22 +203,34 @@ adminApp.get("/overview", async (c) => {
       activeTab: "overview",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
+      user: currentUser,
       body: renderOverviewView({
         conversationsToday: counts?.convs ?? 0,
         leadsTotal: counts?.leads ?? 0,
         openTickets: counts?.openTickets ?? 0,
-        reservationsToday: counts?.reservationsToday ?? 0,
         ordersToday: counts?.ordersToday ?? 0,
-        iaCostTodayUsd,
+        pendingOrders: counts?.pendingOrders ?? 0,
+        pendingOculta: counts?.pendingOculta ?? 0,
+        pendingLocal: counts?.pendingLocal ?? 0,
+        reservationsForToday: counts?.reservationsForToday ?? 0,
+        guestsForToday: counts?.guestsForToday ?? 0,
         activeMenuCount: counts?.activeMenu ?? 0,
-        whatsapp,
+        outOfStockCount: counts?.outOfStock ?? 0,
+        freeTables: counts?.freeTables ?? 0,
+        occupiedTables: counts?.occupiedTables ?? 0,
+        totalTables: counts?.totalTables ?? 0,
         recentTickets,
+        allowed: (sec) => userCan(currentUser, sec),
       }),
     }),
   );
 });
 
 adminApp.post("/tickets/:id/resolve", async (c) => {
+  const currentUser = getCurrentAdminUser(c);
+  if (!userCan(currentUser, "overview") && !userCan(currentUser, "conversations")) {
+    return c.json({ error: "No tienes permiso para resolver tickets." }, 403);
+  }
   await new TicketsRepo(new Db(c.env.DB)).resolve(c.req.param("id"));
   return c.redirect("/admin/overview", 303);
 });
@@ -142,6 +254,7 @@ adminApp.get("/conversations", async (c) => {
       activeTab: "conversations",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
+      user: getCurrentAdminUser(c),
       body: renderConversationsView({ conversations, selected, messages, channelFilter }),
     }),
   );
@@ -210,6 +323,7 @@ adminApp.get("/menu", async (c) => {
       activeTab: "menu",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
+      user: getCurrentAdminUser(c),
       extraHead: MENU_SHEETJS_HEAD,
       body: renderMenuView(items, cfg.currency),
     }),
@@ -287,6 +401,7 @@ adminApp.get("/tables", async (c) => {
       activeTab: "tables",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
+      user: getCurrentAdminUser(c),
       extraHead: TABLES_QR_HEAD,
       body: renderTablesView(tables, { restaurantName: cfg.restaurantName, baseUrl }),
     }),
@@ -353,6 +468,7 @@ adminApp.get("/reservations", async (c) => {
       activeTab: "reservations",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
+      user: getCurrentAdminUser(c),
       body: renderReservationsView(rows, status),
     }),
   );
@@ -390,6 +506,7 @@ adminApp.get("/orders", async (c) => {
       activeTab: "orders",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
+      user: getCurrentAdminUser(c),
       body: renderOrdersView(rows, status, cfg.currency, kitchen),
     }),
   );
@@ -466,6 +583,7 @@ adminApp.get("/payments", async (c) => {
       activeTab: "payments",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
+      user: getCurrentAdminUser(c),
       body: renderPaymentsView(methods, baseUrl),
     }),
   );
@@ -531,6 +649,7 @@ adminApp.get("/kb", async (c) => {
       activeTab: "kb",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
+      user: getCurrentAdminUser(c),
       body: renderKbView(docs, msg),
     }),
   );
@@ -544,6 +663,7 @@ adminApp.get("/kb/new", async (c) => {
       activeTab: "kb",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
+      user: getCurrentAdminUser(c),
       body: renderKbEditorView(null),
     }),
   );
@@ -559,6 +679,7 @@ adminApp.get("/kb/:id/edit", async (c) => {
       activeTab: "kb",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
+      user: getCurrentAdminUser(c),
       body: renderKbEditorView(doc),
     }),
   );
@@ -639,6 +760,7 @@ adminApp.get("/agent-settings", async (c) => {
       activeTab: "agent-settings",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
+      user: getCurrentAdminUser(c),
       body: renderAgentSettingsView(cfg, c.req.query("saved") === "1"),
     }),
   );
@@ -711,6 +833,7 @@ adminApp.get("/improvements", async (c) => {
       activeTab: "improvements",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
+      user: getCurrentAdminUser(c),
       body: renderImprovementsView({
         pending,
         activeLessons,
@@ -780,6 +903,7 @@ adminApp.get("/connections", async (c) => {
       activeTab: "connections",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
+      user: getCurrentAdminUser(c),
       body: renderConnectionsView(summary),
     }),
   );
@@ -796,7 +920,12 @@ adminApp.get("/settings", async (c) => {
       activeTab: "settings",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
-      body: renderSettingsView(cfg, c.req.query("saved") === "1"),
+      user: getCurrentAdminUser(c),
+      body: renderSettingsView(cfg, c.req.query("saved") === "1", {
+        hasWaToken: Boolean(c.env.WHATSAPP_ACCESS_TOKEN && c.env.WHATSAPP_PHONE_NUMBER_ID),
+        hasTgToken: Boolean(c.env.TELEGRAM_BOT_TOKEN),
+        hasResendKey: Boolean(c.env.RESEND_API_KEY),
+      }),
     }),
   );
 });
@@ -822,7 +951,7 @@ adminApp.post("/settings", async (c) => {
         ? "openai"
         : c.env.LLM_PROVIDER || "openai";
 
-  await new SettingsRepo(new Db(c.env.DB)).setMany({
+  const updates: Record<string, string> = {
     [SETTING_KEYS.RESTAURANT_NAME]: String(body.restaurant_name ?? "").trim(),
     [SETTING_KEYS.PHONE]: String(body.phone ?? "").trim(),
     [SETTING_KEYS.ADDRESS]: String(body.address ?? "").trim(),
@@ -835,6 +964,8 @@ adminApp.post("/settings", async (c) => {
     [SETTING_KEYS.LLM_PROVIDER]: inferredProvider,
     [SETTING_KEYS.LLM_MODEL]: modelId,
     [SETTING_KEYS.LLM_API_KEY]: String(body.llm_api_key ?? "").trim(),
+    [SETTING_KEYS.DEEPSEEK_MODEL]: String(body.deepseek_model ?? "deepseek-chat").trim() || "deepseek-chat",
+    [SETTING_KEYS.DEEPSEEK_API_KEY]: String(body.deepseek_api_key ?? "").trim(),
     [SETTING_KEYS.DAILY_TURN_CAP]: String(body.daily_turn_cap ?? "50").trim(),
     [SETTING_KEYS.TAKEOVER_MINUTES]: String(body.takeover_minutes ?? "60").trim(),
     [SETTING_KEYS.REVIEW_URL]: String(body.review_url ?? "").trim(),
@@ -843,9 +974,124 @@ adminApp.post("/settings", async (c) => {
     [SETTING_KEYS.WA_MSG_COST_USD]: String(body.wa_msg_cost_usd ?? "0.0125").trim(),
     [SETTING_KEYS.KITCHEN_OCULTA_PIN]: String(body.kitchen_oculta_pin ?? "1111").trim() || "1111",
     [SETTING_KEYS.KITCHEN_LOCAL_PIN]: String(body.kitchen_local_pin ?? "2222").trim() || "2222",
-  });
+  };
+
+  if (body.owner_wa_number !== undefined) {
+    updates[SETTING_KEYS.OWNER_WA_NUMBER] = String(body.owner_wa_number).trim();
+  }
+  if (body.owner_telegram_chat_id !== undefined) {
+    updates[SETTING_KEYS.OWNER_TELEGRAM_CHAT_ID] = String(body.owner_telegram_chat_id).trim();
+  }
+  if (body.owner_email !== undefined) {
+    updates[SETTING_KEYS.OWNER_EMAIL] = String(body.owner_email).trim();
+  }
+  if (body.alerts_section_present === "1") {
+    updates[SETTING_KEYS.ALERT_HANDOFF_WHATSAPP] = body.alert_handoff_whatsapp === "1" ? "1" : "0";
+    updates[SETTING_KEYS.ALERT_HANDOFF_TELEGRAM] = body.alert_handoff_telegram === "1" ? "1" : "0";
+    updates[SETTING_KEYS.ALERT_HANDOFF_EMAIL] = body.alert_handoff_email === "1" ? "1" : "0";
+  }
+
+  await new SettingsRepo(new Db(c.env.DB)).setMany(updates);
 
   return c.redirect("/admin/settings?saved=1", 303);
+});
+
+adminApp.post("/settings/test-handoff-alert", async (c) => {
+  const cfg = await loadRestaurantConfig(c.env);
+  const res = await notifyOwner(
+    c.env,
+    `Prueba de alerta (Transferencia a humano) · ${cfg.restaurantName}`,
+    "Esta es una alerta de prueba enviada desde Configuración. Recibirás este aviso únicamente cuando el agente no tenga respuesta o transfiera un cliente a un humano.",
+    { cfg },
+  );
+  return c.json({
+    ok: res.sent.length > 0,
+    sent: res.sent,
+    skipped: res.skipped,
+    errors: res.errors,
+  });
+});
+
+// ── Usuarios y Permisos por Sección (solo Super Admin) ───────────────────────
+adminApp.get("/usuarios", (c) => c.redirect("/admin/users", 302));
+
+adminApp.get("/users", async (c) => {
+  const cfg = await loadRestaurantConfig(c.env);
+  const users = await new AdminUsersRepo(new Db(c.env.DB)).listAll();
+  return c.html(
+    renderAdminLayout({
+      title: "Usuarios",
+      activeTab: "users",
+      restaurantName: cfg.restaurantName,
+      botActive: cfg.botActive,
+      user: getCurrentAdminUser(c),
+      body: renderUsersView({
+        users,
+        msg: c.req.query("msg"),
+        error: c.req.query("error"),
+      }),
+    }),
+  );
+});
+
+adminApp.post("/users", async (c) => {
+  const fd = await c.req.formData();
+  const perms = sanitizePermissions(fd.getAll("perm").map(String));
+  try {
+    const user = await new AdminUsersRepo(new Db(c.env.DB)).create({
+      username: String(fd.get("username") ?? ""),
+      displayName: String(fd.get("display_name") ?? ""),
+      roleLabel: String(fd.get("role_label") ?? "Operador"),
+      password: String(fd.get("password") ?? ""),
+      permissions: perms,
+      active: true,
+    });
+    return c.redirect(
+      `/admin/users?msg=${encodeURIComponent(`Usuario @${user.username} creado con ${perms.length} sección(es).`)}`,
+      303,
+    );
+  } catch (e) {
+    const err = e instanceof Error ? e.message : "No se pudo crear el usuario.";
+    return c.redirect(`/admin/users?error=${encodeURIComponent(err)}`, 303);
+  }
+});
+
+adminApp.post("/users/:id", async (c) => {
+  const id = c.req.param("id");
+  const fd = await c.req.formData();
+  const perms = sanitizePermissions(fd.getAll("perm").map(String));
+  const rawPass = String(fd.get("password") ?? "");
+  try {
+    await new AdminUsersRepo(new Db(c.env.DB)).update(id, {
+      displayName: String(fd.get("display_name") ?? ""),
+      roleLabel: String(fd.get("role_label") ?? "Operador"),
+      password: rawPass || undefined,
+      permissions: perms,
+      active: String(fd.get("active") ?? "1") === "1",
+    });
+    return c.redirect("/admin/users?msg=Permisos+y+datos+actualizados", 303);
+  } catch (e) {
+    const err = e instanceof Error ? e.message : "No se pudo actualizar el usuario.";
+    return c.redirect(`/admin/users?error=${encodeURIComponent(err)}`, 303);
+  }
+});
+
+adminApp.post("/users/:id/toggle", async (c) => {
+  try {
+    const next = await new AdminUsersRepo(new Db(c.env.DB)).toggleActive(c.req.param("id"));
+    return c.redirect(
+      `/admin/users?msg=${encodeURIComponent(next === 1 ? "Usuario activado." : "Usuario desactivado.")}`,
+      303,
+    );
+  } catch (e) {
+    const err = e instanceof Error ? e.message : "No se pudo cambiar el estado.";
+    return c.redirect(`/admin/users?error=${encodeURIComponent(err)}`, 303);
+  }
+});
+
+adminApp.post("/users/:id/delete", async (c) => {
+  await new AdminUsersRepo(new Db(c.env.DB)).remove(c.req.param("id"));
+  return c.redirect("/admin/users?msg=Usuario+eliminado", 303);
 });
 
 // ── Métricas y Costos ────────────────────────────────────────────────────────
@@ -891,6 +1137,7 @@ adminApp.get("/metrics", async (c) => {
       activeTab: "metrics",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
+      user: getCurrentAdminUser(c),
       body: renderMetricsView({
         byChannel,
         topKeywords,
@@ -959,6 +1206,7 @@ adminApp.get("/costs", async (c) => {
       activeTab: "costs",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
+      user: getCurrentAdminUser(c),
       body: renderCostsView({ totalUsd30d, totalUsdToday, byModel, whatsapp }),
     }),
   );
@@ -971,7 +1219,7 @@ adminApp.get("/ai-analytics", async (c) => {
   const period = normalizePeriod(c.req.query("period"));
   const kitchen = normalizeKitchenFilter(c.req.query("kitchen"));
   const tab = normalizeTab(c.req.query("tab"));
-  const data = await computeAiAnalytics(db, cfg, period, kitchen);
+  const data = await computeAiAnalytics(db, cfg, period, kitchen, Date.now(), c.env);
 
   return c.html(
     renderAdminLayout({
@@ -979,10 +1227,28 @@ adminApp.get("/ai-analytics", async (c) => {
       activeTab: "ai-analytics",
       restaurantName: cfg.restaurantName,
       botActive: cfg.botActive,
+      user: getCurrentAdminUser(c),
       extraHead: AI_ANALYTICS_HEAD,
       body: renderAiAnalyticsView(data, tab),
     }),
   );
+});
+
+adminApp.post("/ai-analytics/insights", async (c) => {
+  const db = new Db(c.env.DB);
+  const cfg = await loadRestaurantConfig(c.env);
+  const body = await c.req
+    .json<{ period?: string; kitchen?: string }>()
+    .catch(() => ({ period: "all", kitchen: "all" }));
+
+  const result = await generateDeepSeekInsights({
+    env: c.env,
+    db,
+    cfg,
+    period: normalizePeriod(body.period),
+    kitchen: normalizeKitchenFilter(body.kitchen),
+  });
+  return c.json(result, 200);
 });
 
 adminApp.post("/ai-analytics/chat", async (c) => {
@@ -1008,4 +1274,134 @@ adminApp.post("/ai-analytics/chat", async (c) => {
   });
 
   return c.json(result, 200);
+});
+
+// ── Notificaciones en vivo del Panel Admin ───────────────────────────────────
+interface AdminNotificationItem {
+  id: string;
+  kind: "handoff" | "order" | "reservation";
+  title: string;
+  subtitle: string;
+  badge: string;
+  href: string;
+  createdAt: number;
+}
+
+adminApp.get("/notifications/feed", async (c) => {
+  const db = new Db(c.env.DB);
+  const currentUser = getCurrentAdminUser(c);
+  const canHandoff = userCan(currentUser, "conversations") || userCan(currentUser, "overview");
+  const canOrders = userCan(currentUser, "orders");
+  const canReservations = userCan(currentUser, "reservations");
+
+  const [ticketRows, orderRows, resRows] = await Promise.all([
+    canHandoff
+      ? db.all<{
+          id: string;
+          conversation_id: string;
+          reason: string;
+          summary: string | null;
+          created_at: number;
+          channel: string | null;
+          display_name: string | null;
+          channel_user_id: string | null;
+        }>(
+          `SELECT t.id, t.conversation_id, t.reason, t.summary, t.created_at,
+                  c.channel, c.display_name, c.channel_user_id
+           FROM tickets t
+           LEFT JOIN conversations c ON c.id = t.conversation_id
+           WHERE t.status = 'abierto'
+           ORDER BY t.created_at DESC
+           LIMIT 15`,
+        )
+      : Promise.resolve([]),
+    canOrders
+      ? db.all<{
+          id: string;
+          customer_name: string | null;
+          total: number;
+          delivery_type: string;
+          kitchen_station: string;
+          table_name: string | null;
+          source: string;
+          created_at: number;
+        }>(
+          `SELECT id, customer_name, total, delivery_type, kitchen_station, table_name, source, created_at
+           FROM orders
+           WHERE status IN ('nuevo', 'pendiente')
+           ORDER BY created_at DESC
+           LIMIT 15`,
+        )
+      : Promise.resolve([]),
+    canReservations
+      ? db.all<{
+          id: string;
+          name: string;
+          date: string;
+          time: string;
+          party_size: number;
+          table_name: string | null;
+          created_at: number;
+        }>(
+          `SELECT id, name, date, time, party_size, table_name, created_at
+           FROM reservations
+           WHERE status = 'pendiente'
+           ORDER BY created_at DESC
+           LIMIT 15`,
+        )
+      : Promise.resolve([]),
+  ]);
+
+  const handoffItems: AdminNotificationItem[] = ticketRows.map((t) => ({
+    id: `handoff:${t.id}`,
+    kind: "handoff",
+    title: `Transferencia a humano · ${t.display_name || t.channel_user_id || "Cliente"}`,
+    subtitle: `${t.reason}${t.summary ? ` — ${t.summary.slice(0, 90)}` : ""}`,
+    badge: (t.channel || "chat").toUpperCase(),
+    href: `/admin/conversations?id=${encodeURIComponent(t.conversation_id)}`,
+    createdAt: t.created_at,
+  }));
+
+  const orderItems: AdminNotificationItem[] = orderRows.map((o) => {
+    const modeLabel =
+      o.delivery_type === "mesa"
+        ? o.table_name || "En mesa"
+        : o.delivery_type === "recoger"
+          ? "Para recoger"
+          : "Domicilio";
+    return {
+      id: `order:${o.id}`,
+      kind: "order",
+      title: `Nuevo pedido #${o.id.slice(0, 6)} · $${Math.round(o.total).toLocaleString("es-CO")}`,
+      subtitle: `${o.customer_name || o.table_name || "Cliente"} · ${modeLabel}`,
+      badge: o.kitchen_station === "cocina_local" ? "Cocina Local" : "Cocina Oculta",
+      href: "/admin/orders",
+      createdAt: o.created_at,
+    };
+  });
+
+  const reservationItems: AdminNotificationItem[] = resRows.map((r) => ({
+    id: `reservation:${r.id}`,
+    kind: "reservation",
+    title: `Nueva reserva · ${r.name} (${r.party_size} pers.)`,
+    subtitle: `${r.date} ${r.time}${r.table_name ? ` · ${r.table_name}` : ""}`,
+    badge: "Reserva",
+    href: "/admin/reservations",
+    createdAt: r.created_at,
+  }));
+
+  const items = [...handoffItems, ...orderItems, ...reservationItems].sort(
+    (a, b) => b.createdAt - a.createdAt,
+  );
+
+  return c.json({
+    now: Date.now(),
+    counts: {
+      handoffs: ticketRows.length,
+      orders: orderRows.length,
+      reservations: resRows.length,
+      total: items.length,
+    },
+    items,
+  });
 });

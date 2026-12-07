@@ -26,7 +26,7 @@ describe("Medios de pago Colombia (/admin/payments) y tarjeta pública (/pagos/:
     await ctx.mf.dispose();
   });
 
-  it("inicializa los 6 medios de pago de Colombia y permite guardar cuenta, QR y activar", async () => {
+  it("inicializa los 6 medios de pago (con Efectivo primero y sin PayPal) y permite guardar cuenta, QR y activar", async () => {
     const headers = authHeaders(ctx.env.DASHBOARD_PASSWORD);
     const listRes = await app.fetch(
       new Request("http://localhost/admin/payments", { headers }),
@@ -34,9 +34,17 @@ describe("Medios de pago Colombia (/admin/payments) y tarjeta pública (/pagos/:
     );
     expect(listRes.status).toBe(200);
     const listHtml = await listRes.text();
-    for (const name of ["Nequi", "Daviplata", "Bre-B", "Cuentas de Ahorro", "Bold", "PayPal"]) {
+    for (const name of ["Efectivo", "Nequi", "Daviplata", "Bre-B", "Cuentas de Ahorro", "Bold"]) {
       expect(listHtml).toContain(name);
     }
+    expect(listHtml).not.toContain("PayPal");
+    expect(listHtml).not.toContain("pm-paypal");
+    // Efectivo debe ser la primera tarjeta antes que Nequi
+    const idxEfectivo = listHtml.indexOf('data-id="pm-efectivo"');
+    const idxNequi = listHtml.indexOf('data-id="pm-nequi"');
+    expect(idxEfectivo).toBeGreaterThan(-1);
+    expect(idxNequi).toBeGreaterThan(-1);
+    expect(idxEfectivo).toBeLessThan(idxNequi);
     expect(listHtml).not.toContain("Otros medios");
 
     // Guardar número Nequi y QR

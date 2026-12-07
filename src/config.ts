@@ -49,6 +49,8 @@ export interface RestaurantConfig {
   llmProvider: string;
   llmModel: string;
   llmApiKey: string;
+  deepseekModel: string;
+  deepseekApiKey: string;
   bufferSeconds: number;
   instantFirstReply: boolean;
   dailyTurnCap: number;
@@ -63,6 +65,12 @@ export interface RestaurantConfig {
   improvementsMode: "manual" | "copilot";
   kitchenOcultaPin: string;
   kitchenLocalPin: string;
+  ownerWaNumber: string;
+  ownerTelegramChatId: string;
+  ownerEmail: string;
+  alertHandoffWhatsapp: boolean;
+  alertHandoffTelegram: boolean;
+  alertHandoffEmail: boolean;
 }
 
 function parseJsonSafe<T>(raw: string | undefined, fallback: T): T {
@@ -143,6 +151,8 @@ export async function loadRestaurantConfig(env: Env): Promise<RestaurantConfig> 
     llmProvider: raw[SETTING_KEYS.LLM_PROVIDER]?.trim() || env.LLM_PROVIDER || "openai",
     llmModel: raw[SETTING_KEYS.LLM_MODEL]?.trim() || env.OPENAI_MODEL || "",
     llmApiKey: raw[SETTING_KEYS.LLM_API_KEY]?.trim() || "",
+    deepseekModel: raw[SETTING_KEYS.DEEPSEEK_MODEL]?.trim() || env.DEEPSEEK_MODEL?.trim() || "deepseek-chat",
+    deepseekApiKey: raw[SETTING_KEYS.DEEPSEEK_API_KEY]?.trim() || "",
     bufferSeconds: clampInt(raw[SETTING_KEYS.BUFFER_SECONDS] ?? env.BUFFER_SECONDS, 5, 2, 60),
     instantFirstReply: raw[SETTING_KEYS.INSTANT_FIRST_REPLY] !== "0",
     dailyTurnCap: clampInt(raw[SETTING_KEYS.DAILY_TURN_CAP], 50, 5, 500),
@@ -159,6 +169,12 @@ export async function loadRestaurantConfig(env: Env): Promise<RestaurantConfig> 
     improvementsMode: raw[SETTING_KEYS.IMPROVEMENTS_MODE] === "copilot" ? "copilot" : "manual",
     kitchenOcultaPin: raw[SETTING_KEYS.KITCHEN_OCULTA_PIN]?.trim() || env.KITCHEN_OCULTA_PIN?.trim() || "1111",
     kitchenLocalPin: raw[SETTING_KEYS.KITCHEN_LOCAL_PIN]?.trim() || env.KITCHEN_LOCAL_PIN?.trim() || "2222",
+    ownerWaNumber: raw[SETTING_KEYS.OWNER_WA_NUMBER]?.trim() || env.OWNER_WA_NUMBER?.trim() || "",
+    ownerTelegramChatId: raw[SETTING_KEYS.OWNER_TELEGRAM_CHAT_ID]?.trim() || env.OWNER_TELEGRAM_CHAT_ID?.trim() || "",
+    ownerEmail: raw[SETTING_KEYS.OWNER_EMAIL]?.trim() || env.OWNER_EMAIL?.trim() || "",
+    alertHandoffWhatsapp: raw[SETTING_KEYS.ALERT_HANDOFF_WHATSAPP] !== "0",
+    alertHandoffTelegram: raw[SETTING_KEYS.ALERT_HANDOFF_TELEGRAM] !== "0",
+    alertHandoffEmail: raw[SETTING_KEYS.ALERT_HANDOFF_EMAIL] !== "0",
   };
 }
 
@@ -172,6 +188,8 @@ const MODEL_PRICING: Record<string, { inPer1M: number; outPer1M: number }> = {
   "claude-sonnet-4-5-20250929": { inPer1M: 3.0, outPer1M: 15.0 },
   "gemini-2.5-flash": { inPer1M: 0.15, outPer1M: 0.6 },
   "gemini-2.5-pro": { inPer1M: 1.25, outPer1M: 5.0 },
+  "deepseek-chat": { inPer1M: 0.27, outPer1M: 1.1 },
+  "deepseek-reasoner": { inPer1M: 0.55, outPer1M: 2.19 },
 };
 
 export function costOfUsage(

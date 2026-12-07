@@ -52,6 +52,8 @@ export const SETTING_KEYS = {
   LLM_PROVIDER: "llm_provider",
   LLM_MODEL: "llm_model",
   LLM_API_KEY: "llm_api_key",
+  DEEPSEEK_MODEL: "deepseek_model",
+  DEEPSEEK_API_KEY: "deepseek_api_key",
   BUFFER_SECONDS: "buffer_seconds",
   INSTANT_FIRST_REPLY: "instant_first_reply",
   DAILY_TURN_CAP: "daily_turn_cap",
@@ -66,6 +68,12 @@ export const SETTING_KEYS = {
   IMPROVEMENTS_MODE: "improvements_mode",
   KITCHEN_OCULTA_PIN: "kitchen_oculta_pin",
   KITCHEN_LOCAL_PIN: "kitchen_local_pin",
+  OWNER_WA_NUMBER: "owner_wa_number",
+  OWNER_TELEGRAM_CHAT_ID: "owner_telegram_chat_id",
+  OWNER_EMAIL: "owner_email",
+  ALERT_HANDOFF_WHATSAPP: "alert_handoff_whatsapp",
+  ALERT_HANDOFF_TELEGRAM: "alert_handoff_telegram",
+  ALERT_HANDOFF_EMAIL: "alert_handoff_email",
 } as const;
 
 export class SettingsRepo {
