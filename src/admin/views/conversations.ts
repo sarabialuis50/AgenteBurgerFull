@@ -126,10 +126,7 @@ export function renderConversationsView(opts: {
         const roleLabel = isClient ? "Cliente" : isOwner ? "Humano" : `Bot (${m.model_used || "IA"})`;
         return `<div class="flex ${align}">
           <div class="max-w-[82%] rounded-xl px-3.5 py-2.5 text-sm ${bubbleClass}"${bubbleStyle}>
-            <div class="flex items-center gap-1.5 text-[11px] mb-1">
-              <span class="opacity-70">${escapeHtml(roleLabel)} · ${new Date(m.created_at).toLocaleTimeString("es-CO")}</span>
-              ${isBot ? channelBadge : ""}
-            </div>
+            <div class="text-[11px] opacity-70 mb-1">${escapeHtml(roleLabel)} · ${new Date(m.created_at).toLocaleTimeString("es-CO")}</div>
             <div class="whitespace-pre-wrap">${escapeHtml(m.content)}</div>
           </div>
         </div>`;
