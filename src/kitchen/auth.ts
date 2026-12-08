@@ -23,7 +23,10 @@ export function kitchenCookiePath(station: KitchenStation): string {
 }
 
 function signingSecret(env: Env, station: KitchenStation, pin: string): string {
-  const base = env.DASHBOARD_PASSWORD || env.APP_SECRET || "kitchen-dev-secret";
+  const base = env.APP_SECRET?.trim() || env.DASHBOARD_PASSWORD?.trim();
+  if (!base) {
+    throw new Error("Falta APP_SECRET o DASHBOARD_PASSWORD para firmar la sesión de cocina");
+  }
   return `${base}:${station}:${pin}`;
 }
 
@@ -89,6 +92,7 @@ export async function setKitchenSessionCookie(
     sameSite: "Lax",
     path: kitchenCookiePath(station),
     maxAge: Math.floor(SESSION_TTL_MS / 1000),
+    secure: new URL(c.req.url).protocol === "https:",
   });
 }
 

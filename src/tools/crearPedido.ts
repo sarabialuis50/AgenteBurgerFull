@@ -44,8 +44,39 @@ export async function createValidatedOrder(
   if (!input.items.length) {
     return { ok: false, error: "El pedido debe incluir al menos un producto." };
   }
+  if (input.items.length > 40) {
+    return { ok: false, error: "El pedido supera el máximo de 40 productos." };
+  }
   if (input.tipo === "domicilio" && !input.direccion?.trim()) {
     return { ok: false, error: "Para pedidos a domicilio la dirección es obligatoria." };
+  }
+  if (input.nombre && input.nombre.length > 120) {
+    return { ok: false, error: "El nombre del cliente es demasiado largo." };
+  }
+  if (input.telefono && input.telefono.length > 30) {
+    return { ok: false, error: "El teléfono del cliente es demasiado largo." };
+  }
+  if (input.direccion && input.direccion.length > 300) {
+    return { ok: false, error: "La dirección es demasiado larga." };
+  }
+  if (input.notas && input.notas.length > 500) {
+    return { ok: false, error: "Las notas del pedido son demasiado largas." };
+  }
+
+  for (const [index, reqItem] of input.items.entries()) {
+    if (!reqItem || typeof reqItem.producto !== "string" || !reqItem.producto.trim()) {
+      return { ok: false, error: `Producto inválido en la posición ${index + 1}.` };
+    }
+    const qty = Number(reqItem.cantidad);
+    if (!Number.isInteger(qty) || qty < 1 || qty > 50) {
+      return {
+        ok: false,
+        error: `Cantidad inválida para "${reqItem.producto.trim()}". Debe ser un entero entre 1 y 50.`,
+      };
+    }
+    if (reqItem.notas && String(reqItem.notas).length > 300) {
+      return { ok: false, error: `Las notas de "${reqItem.producto.trim()}" son demasiado largas.` };
+    }
   }
 
   const db = new Db(env.DB);
@@ -68,14 +99,16 @@ export async function createValidatedOrder(
       missing.push(reqItem.producto);
       continue;
     }
-    const qty = Math.max(1, Math.round(reqItem.cantidad));
+    const qty = Number(reqItem.cantidad);
+    const itemNotes =
+      typeof reqItem.notas === "string" ? reqItem.notas.trim().slice(0, 300) : "";
     resolved.push({
       menuItemId: match.id,
       name: match.name,
       quantity: qty,
       unitPrice: match.price,
       subtotal: match.price * qty,
-      ...(reqItem.notas ? { notes: reqItem.notas } : {}),
+      ...(itemNotes ? { notes: itemNotes } : {}),
     });
   }
 

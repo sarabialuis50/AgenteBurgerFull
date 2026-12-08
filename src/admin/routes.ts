@@ -7,8 +7,8 @@ import { ConversationsRepo } from "../db/conversations";
 import { MessagesRepo } from "../db/messages";
 import { MenuRepo, validateMenuImportRows } from "../db/menu";
 import { TablesRepo, type TableStatus } from "../db/tables";
-import { ReservationsRepo } from "../db/reservations";
-import { OrdersRepo } from "../db/orders";
+import { ReservationsRepo, isValidReservationStatus } from "../db/reservations";
+import { OrdersRepo, isValidOrderStatus, releaseTableIfNoActiveOrders } from "../db/orders";
 import { PaymentsRepo } from "../db/payments";
 import { TicketsRepo } from "../db/tickets";
 import { KbRepo } from "../db/kb";
@@ -24,6 +24,9 @@ import { AdminUsersRepo, toSessionUser } from "../db/users";
 import { deleteKbVectors, indexKbDocument, reindexAllKb } from "../kb/index";
 import { notifyOwner } from "../notifications/owner";
 import { timingSafeEqual } from "../channels/crypto";
+import { hitRateLimit, clearRateLimit } from "../db/rateLimit";
+import { getClientIp } from "../request";
+import { normalizeTimezone, startOfDayMs, todayIso } from "../timezone";
 import { chunkReply, pickAdapter } from "../channels/router";
 import type { ChannelId } from "../channels/types";
 import {
@@ -84,17 +87,32 @@ adminApp.post("/login", async (c) => {
     !rawNext.startsWith("/admin/login")
       ? rawNext
       : "";
+  const db = new Db(c.env.DB);
+  const rateKey = `admin-login:${getClientIp(c)}:${username}`;
+  const limit = await hitRateLimit(db, rateKey, { max: 10, windowMs: 15 * 60_000 });
+  if (!limit.allowed) {
+    return c.html(
+      renderAdminLoginPage(cfg.restaurantName, {
+        error: "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
+        next: safeNext || "/admin",
+        username,
+      }),
+      429,
+    );
+  }
 
   const masterPass = c.env.DASHBOARD_PASSWORD;
   if (masterPass && username === ADMIN_USERNAME && timingSafeEqual(password, masterPass)) {
+    await clearRateLimit(db, rateKey);
     await setAdminSessionCookie(c, SUPER_ADMIN_USER);
     return c.redirect(safeNext || "/admin/overview", 303);
   }
 
   try {
-    const row = await new AdminUsersRepo(new Db(c.env.DB)).verifyCredentials(username, password);
+    const row = await new AdminUsersRepo(db).verifyCredentials(username, password);
     if (row) {
       const sessionUser = toSessionUser(row);
+      await clearRateLimit(db, rateKey);
       await setAdminSessionCookie(c, sessionUser);
       const sec = safeNext ? sectionForPath(safeNext) : null;
       const target =
@@ -152,13 +170,8 @@ adminApp.get("/sin-acceso", async (c) => {
 adminApp.get("/overview", async (c) => {
   const db = new Db(c.env.DB);
   const cfg = await loadRestaurantConfig(c.env);
-  const since24h = Date.now() - 24 * 3600_000;
-  const todayIso = new Intl.DateTimeFormat("en-CA", {
-    timeZone: cfg.timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const todayStart = startOfDayMs(cfg.timezone);
+  const today = todayIso(cfg.timezone);
 
   const counts = await db.first<{
     convs: number;
@@ -177,10 +190,10 @@ adminApp.get("/overview", async (c) => {
     totalTables: number;
   }>(
     `SELECT
-       (SELECT COUNT(*) FROM conversations WHERE last_message_at > ?) as convs,
+       (SELECT COUNT(*) FROM conversations WHERE last_message_at >= ?) as convs,
        (SELECT COUNT(*) FROM leads) as leads,
        (SELECT COUNT(*) FROM tickets WHERE status = 'abierto') as openTickets,
-       (SELECT COUNT(*) FROM orders WHERE created_at > ? AND status != 'cancelado') as ordersToday,
+       (SELECT COUNT(*) FROM orders WHERE created_at >= ? AND status != 'cancelado') as ordersToday,
        (SELECT COUNT(*) FROM orders WHERE status NOT IN ('entregado', 'cancelado')) as pendingOrders,
        (SELECT COUNT(*) FROM orders WHERE status NOT IN ('entregado', 'cancelado') AND kitchen_station = 'cocina_oculta') as pendingOculta,
        (SELECT COUNT(*) FROM orders WHERE status NOT IN ('entregado', 'cancelado') AND kitchen_station = 'cocina_local') as pendingLocal,
@@ -191,7 +204,7 @@ adminApp.get("/overview", async (c) => {
        (SELECT COUNT(*) FROM restaurant_tables WHERE status = 'disponible') as freeTables,
        (SELECT COUNT(*) FROM restaurant_tables WHERE status IN ('ocupada', 'reservada')) as occupiedTables,
        (SELECT COUNT(*) FROM restaurant_tables WHERE status != 'inactiva') as totalTables`,
-    [since24h, since24h, todayIso, todayIso],
+    [todayStart, todayStart, today, today],
   );
 
   const recentTickets = await new TicketsRepo(db).listOpen(10);
@@ -478,9 +491,13 @@ adminApp.post("/reservations/:id/status", async (c) => {
   const id = c.req.param("id");
   const body = await c.req.parseBody();
   const nextStatus = String(body.status ?? "pendiente");
+  if (!isValidReservationStatus(nextStatus)) {
+    return c.text("Estado de reserva inválido", 400);
+  }
   const db = new Db(c.env.DB);
   const resRepo = new ReservationsRepo(db);
   const current = await resRepo.getById(id);
+  if (!current) return c.text("Reserva no encontrada", 404);
   await resRepo.updateStatus(id, nextStatus);
 
   if ((nextStatus === "cancelada" || nextStatus === "completada") && current?.table_id) {
@@ -516,10 +533,18 @@ adminApp.post("/orders/:id/status", async (c) => {
   const id = c.req.param("id");
   const body = await c.req.parseBody();
   const nextStatus = String(body.status ?? "nuevo");
+  if (!isValidOrderStatus(nextStatus)) {
+    return c.text("Estado de pedido inválido", 400);
+  }
   const db = new Db(c.env.DB);
   const ordersRepo = new OrdersRepo(db);
   const existing = await ordersRepo.getById(id);
+  if (!existing) return c.text("Pedido no encontrado", 404);
   await ordersRepo.updateStatus(id, nextStatus);
+
+  if (nextStatus === "cancelado") {
+    await releaseTableIfNoActiveOrders(db, existing);
+  }
 
   if (
     nextStatus === "entregado" &&
@@ -956,7 +981,7 @@ adminApp.post("/settings", async (c) => {
     [SETTING_KEYS.PHONE]: String(body.phone ?? "").trim(),
     [SETTING_KEYS.ADDRESS]: String(body.address ?? "").trim(),
     [SETTING_KEYS.PRIVACY_EMAIL]: String(body.privacy_email ?? "").trim(),
-    [SETTING_KEYS.TIMEZONE]: String(body.timezone ?? "America/Bogota").trim(),
+    [SETTING_KEYS.TIMEZONE]: normalizeTimezone(String(body.timezone ?? "")),
     [SETTING_KEYS.BRANCHES_JSON]: String(body.branches_json ?? "[]").trim(),
     [SETTING_KEYS.DELIVERY_NOTES]: String(body.delivery_notes ?? "").trim(),
     [SETTING_KEYS.MAX_PARTY_PER_SLOT]: String(body.max_party_per_slot ?? "25").trim(),

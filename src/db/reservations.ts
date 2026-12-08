@@ -15,6 +15,18 @@ export interface ReservationRow {
   created_at: number;
 }
 
+export const RESERVATION_STATUSES = [
+  "pendiente",
+  "confirmada",
+  "cancelada",
+  "completada",
+] as const;
+export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
+
+export function isValidReservationStatus(status: string): status is ReservationStatus {
+  return (RESERVATION_STATUSES as readonly string[]).includes(status);
+}
+
 export class ReservationsRepo {
   constructor(private readonly db: Db) {}
 
@@ -73,10 +85,16 @@ export class ReservationsRepo {
   }
 
   async updateStatus(id: string, status: string): Promise<void> {
-    await this.db.run(
+    if (!isValidReservationStatus(status)) {
+      throw new Error(`Estado de reserva inválido: ${status}`);
+    }
+    const res = await this.db.run(
       "UPDATE reservations SET status = ? WHERE id = ?",
       [status, id],
     );
+    if ((res.meta?.changes ?? 0) === 0) {
+      throw new Error("Reserva no encontrada");
+    }
   }
 
   async listRecent(limit = 100, status?: string): Promise<ReservationRow[]> {

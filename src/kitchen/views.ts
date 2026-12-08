@@ -1,4 +1,4 @@
-import type { OrderItemStored, OrderRow } from "../db/orders";
+import { activeOrdersByTable, TABLE_BUSY_ORDERS_THRESHOLD, type OrderItemStored, type OrderRow } from "../db/orders";
 import type { ReservationRow } from "../db/reservations";
 import type { RestaurantTableRow } from "../db/tables";
 import { escapeHtml } from "../public/privacy";
@@ -143,6 +143,7 @@ function kdsSharedScripts(opts: {
   statusActionPrefix: string;
   initialCount: number;
   initialIds: string[];
+  updateTableCounts?: boolean;
 }): string {
   return `<script>
     (function () {
@@ -204,12 +205,47 @@ function kdsSharedScripts(opts: {
         window.location.reload();
       };
 
+      ${
+        opts.updateTableCounts
+          ? `function applyTableCounts(counts) {
+        const threshold = ${TABLE_BUSY_ORDERS_THRESHOLD};
+        document.querySelectorAll("[data-table-card]").forEach((card) => {
+          const id = card.getAttribute("data-table-card") || "";
+          const n = Number(counts[id] || 0);
+          const busy = n >= threshold;
+          const badge = card.querySelector("[data-table-count]");
+          if (badge) {
+            badge.textContent = n === 0
+              ? "Sin pedidos activos"
+              : n === 1
+                ? "1 pedido activo"
+                : (busy ? "⚠️ " : "") + n + " pedidos activos";
+            badge.className = "mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border " +
+              (busy
+                ? "bg-rose-500/20 text-rose-300 border-rose-500/50"
+                : n > 0
+                  ? "bg-amber-500/15 text-amber-300 border-amber-500/40"
+                  : "bg-stone-800 text-stone-400 border-stone-700");
+          }
+          card.classList.toggle("border-rose-500/50", busy);
+          card.classList.toggle("border-stone-800", !busy);
+        });
+      }`
+          : ""
+      }
+
       async function pollFeed() {
         try {
           const res = await fetch(${JSON.stringify(opts.feedUrl)});
           if (!res.ok) return;
           const data = await res.json();
-          if (!data || !Array.isArray(data.orderIds)) return;
+          if (!data) return;
+          ${
+            opts.updateTableCounts
+              ? `if (data.tableCounts) applyTableCounts(data.tableCounts);`
+              : ""
+          }
+          if (!Array.isArray(data.orderIds)) return;
           const hasNew = data.orderIds.some((id) => !knownIds.has(id));
           if (hasNew) {
             playChime();
@@ -308,6 +344,8 @@ export function renderLocalKitchenPage(opts: {
         </div>`
       : opts.orders.map((o) => renderOrderCard(o, opts.currency, "/cocina/local", "cocina_local")).join("");
 
+  const tableCounts = activeOrdersByTable(opts.orders);
+
   const tablesHtml =
     opts.tables.length === 0
       ? `<div class="col-span-full bg-stone-900 border border-stone-800 rounded-2xl p-8 text-center text-stone-400 text-sm">
@@ -316,6 +354,19 @@ export function renderLocalKitchenPage(opts: {
       : opts.tables
           .map((t) => {
             const isAvail = t.status === "disponible";
+            const activeForTable = tableCounts[t.id] ?? 0;
+            const busy = activeForTable >= TABLE_BUSY_ORDERS_THRESHOLD;
+            const countLabel =
+              activeForTable === 0
+                ? "Sin pedidos activos"
+                : activeForTable === 1
+                  ? "1 pedido activo"
+                  : `${busy ? "⚠️ " : ""}${activeForTable} pedidos activos`;
+            const countCls = busy
+              ? "bg-rose-500/20 text-rose-300 border-rose-500/50"
+              : activeForTable > 0
+                ? "bg-amber-500/15 text-amber-300 border-amber-500/40"
+                : "bg-stone-800 text-stone-400 border-stone-700";
             const badge =
               t.status === "disponible"
                 ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40"
@@ -325,11 +376,13 @@ export function renderLocalKitchenPage(opts: {
                     ? "bg-amber-500/15 text-amber-300 border-amber-500/40"
                     : "bg-stone-800 text-stone-400 border-stone-700";
 
-            return `<div class="bg-stone-900 border border-stone-800 rounded-2xl p-4 flex flex-col justify-between gap-3">
+            return `<div data-table-card="${escapeHtml(t.id)}" class="bg-stone-900 border ${busy ? "border-rose-500/50" : "border-stone-800"} rounded-2xl p-4 flex flex-col justify-between gap-3">
               <div class="flex items-start justify-between gap-2">
                 <div>
                   <h3 class="font-bold text-base text-stone-100">${escapeHtml(t.name)}</h3>
                   <div class="text-xs text-stone-400">${escapeHtml(t.zone)} · ${t.capacity} personas</div>
+                  <div class="text-[10px] font-mono text-stone-500">ID: ${escapeHtml(t.id)}</div>
+                  <span data-table-count class="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${countCls}">${escapeHtml(countLabel)}</span>
                 </div>
                 <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badge}">${escapeHtml(t.status)}</span>
               </div>
@@ -468,6 +521,7 @@ export function renderLocalKitchenPage(opts: {
     statusActionPrefix: "/cocina/local/orders/",
     initialCount: opts.orders.length,
     initialIds: opts.orders.map((o) => o.id),
+    updateTableCounts: true,
   })}
 </body>
 </html>`;

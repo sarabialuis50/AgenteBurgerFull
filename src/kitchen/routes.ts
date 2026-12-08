@@ -2,9 +2,11 @@ import { Hono } from "hono";
 import { timingSafeEqual } from "../channels/crypto";
 import { loadRestaurantConfig } from "../config";
 import { Db } from "../db/client";
-import { OrdersRepo, type KitchenStation } from "../db/orders";
-import { ReservationsRepo } from "../db/reservations";
+import { OrdersRepo, isValidOrderStatus, releaseTableIfNoActiveOrders, activeOrdersByTable, type KitchenStation } from "../db/orders";
+import { ReservationsRepo, isValidReservationStatus } from "../db/reservations";
 import { TablesRepo } from "../db/tables";
+import { hitRateLimit, clearRateLimit } from "../db/rateLimit";
+import { getClientIp } from "../request";
 import type { Env } from "../env";
 import {
   clearKitchenSessionCookie,
@@ -23,6 +25,20 @@ function registerStationAuthRoutes(station: KitchenStation) {
 
   kitchenApp.post(`${prefix}/login`, async (c) => {
     const cfg = await loadRestaurantConfig(c.env);
+    const db = new Db(c.env.DB);
+    const rateKey = `kitchen-login:${station}:${getClientIp(c)}`;
+    const limit = await hitRateLimit(db, rateKey, { max: 10, windowMs: 15 * 60_000 });
+    if (!limit.allowed) {
+      return c.html(
+        renderKitchenPinPage(
+          station,
+          cfg.restaurantName,
+          "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
+        ),
+        429,
+      );
+    }
+
     const body = await c.req.parseBody();
     const submittedPin = String(body.pin ?? "").trim();
     const expected = expectedKitchenPin(station, cfg);
@@ -31,6 +47,7 @@ function registerStationAuthRoutes(station: KitchenStation) {
       return c.html(renderKitchenPinPage(station, cfg.restaurantName, "PIN incorrecto. Verifica con el administrador."), 401);
     }
 
+    await clearRateLimit(db, rateKey);
     await setKitchenSessionCookie(c, station, expected);
     return c.redirect(kitchenCookiePath(station), 303);
   });
@@ -86,7 +103,13 @@ kitchenApp.post("/oculta/orders/:id/status", async (c) => {
   }
   const body = await c.req.parseBody();
   const nextStatus = String(body.status ?? "preparando");
+  if (!isValidOrderStatus(nextStatus)) {
+    return c.json({ error: "Estado de pedido inválido" }, 400);
+  }
   await repo.updateStatus(order.id, nextStatus);
+  if (nextStatus === "cancelado") {
+    await releaseTableIfNoActiveOrders(db, order);
+  }
   return c.json({ ok: true, status: nextStatus });
 });
 
@@ -122,6 +145,7 @@ kitchenApp.get("/local/feed", async (c) => {
   return c.json({
     orderIds: orders.map((o) => o.id),
     activeCount: orders.filter((o) => o.status !== "entregado" && o.status !== "cancelado").length,
+    tableCounts: activeOrdersByTable(orders),
   });
 });
 
@@ -139,7 +163,13 @@ kitchenApp.post("/local/orders/:id/status", async (c) => {
   }
   const body = await c.req.parseBody();
   const nextStatus = String(body.status ?? "preparando");
+  if (!isValidOrderStatus(nextStatus)) {
+    return c.json({ error: "Estado de pedido inválido" }, 400);
+  }
   await repo.updateStatus(order.id, nextStatus);
+  if (nextStatus === "cancelado") {
+    await releaseTableIfNoActiveOrders(db, order);
+  }
   return c.json({ ok: true, status: nextStatus });
 });
 
@@ -160,9 +190,13 @@ kitchenApp.post("/local/reservations/:id/status", async (c) => {
   const id = c.req.param("id");
   const body = await c.req.parseBody();
   const nextStatus = String(body.status ?? "confirmada");
+  if (!isValidReservationStatus(nextStatus)) {
+    return c.json({ error: "Estado de reserva inválido" }, 400);
+  }
   const db = new Db(c.env.DB);
   const resRepo = new ReservationsRepo(db);
   const current = await resRepo.getById(id);
+  if (!current) return c.json({ error: "Reserva no encontrada" }, 404);
   await resRepo.updateStatus(id, nextStatus);
 
   if ((nextStatus === "cancelada" || nextStatus === "completada") && current?.table_id) {

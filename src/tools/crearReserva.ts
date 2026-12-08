@@ -123,17 +123,30 @@ export async function createValidatedReservation(
     }
   }
 
-  const id = await repo.create({
-    conversationId: input.conversationId ?? null,
-    tableId: assignedTable?.id ?? null,
-    tableName: assignedTable ? `${assignedTable.name} (${assignedTable.zone})` : null,
-    name: input.nombre,
-    phone: input.telefono,
-    date: fecha,
-    time: hora,
-    partySize: input.personas,
-    notes: input.notas,
-  });
+  let id: string;
+  try {
+    id = await repo.create({
+      conversationId: input.conversationId ?? null,
+      tableId: assignedTable?.id ?? null,
+      tableName: assignedTable ? `${assignedTable.name} (${assignedTable.zone})` : null,
+      name: input.nombre,
+      phone: input.telefono,
+      date: fecha,
+      time: hora,
+      partySize: input.personas,
+      notes: input.notas,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (/UNIQUE|constraint/i.test(message)) {
+      return {
+        ok: false,
+        error:
+          "Esa mesa acaba de ser reservada por otra persona en la misma franja. Intenta con otra mesa u horario.",
+      };
+    }
+    throw err;
+  }
 
   return {
     ok: true,

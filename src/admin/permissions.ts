@@ -124,7 +124,9 @@ export interface AdminSessionUser {
 }
 
 export function userCan(user: AdminSessionUser | undefined | null, section: string): boolean {
-  if (!user) return true; // sin contexto de usuario (p. ej. llamadas internas) no se filtra
+  // Fail-closed: sin usuario no se concede ninguna sección. Las llamadas
+  // internas deben pasar explícitamente un usuario (o el super admin).
+  if (!user) return false;
   if (user.isSuperAdmin) return true;
   if (section === USERS_SECTION_KEY) return false;
   return user.permissions.includes(section);

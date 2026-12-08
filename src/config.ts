@@ -1,4 +1,5 @@
 import type { Env } from "./env";
+import { normalizeTimezone } from "./timezone";
 import { Db } from "./db/client";
 import {
   DEFAULT_WEEKLY_SCHEDULE,
@@ -137,7 +138,7 @@ export async function loadRestaurantConfig(env: Env): Promise<RestaurantConfig> 
       handoff: raw[SETTING_KEYS.POWER_HANDOFF] !== "0",
       reviews: raw[SETTING_KEYS.POWER_REVIEWS] === "1",
     },
-    timezone: raw[SETTING_KEYS.TIMEZONE]?.trim() || env.TIMEZONE || "America/Bogota",
+    timezone: normalizeTimezone(raw[SETTING_KEYS.TIMEZONE]?.trim() || env.TIMEZONE),
     currency: raw[SETTING_KEYS.CURRENCY]?.trim() || env.CURRENCY || "COP",
     phone,
     address,

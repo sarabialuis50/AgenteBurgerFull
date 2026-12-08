@@ -18,7 +18,9 @@ import {
   verifyTelegramSecret,
   type TelegramUpdate,
 } from "./channels/telegram";
-import { checkWebRateLimit, renderWidgetJs } from "./channels/web";
+import { checkWebRateLimit, renderWidgetJs, generateWebSessionId, signWebSession, verifyWebSession } from "./channels/web";
+import { hitRateLimit } from "./db/rateLimit";
+import { getClientIp } from "./request";
 import type { IncomingMessage } from "./channels/types";
 import { renderPrivacyPage } from "./public/privacy";
 import { renderPaymentCardPage } from "./public/paymentCard";
@@ -140,6 +142,15 @@ app.post("/mesa/:tableId/order", async (c) => {
   const table = await new TablesRepo(db).getById(c.req.param("tableId"));
   if (!table || table.status === "inactiva") {
     return c.json({ ok: false, error: "Mesa no encontrada o inactiva" }, 404);
+  }
+
+  const ip = getClientIp(c);
+  const limit = await hitRateLimit(db, `mesa-order:${ip}`, {
+    max: 35,
+    windowMs: 10 * 60_000,
+  });
+  if (!limit.allowed) {
+    return c.json({ ok: false, error: "Demasiados pedidos, espera unos minutos" }, 429);
   }
 
   const body = (await c.req.json().catch(() => null)) as {
@@ -311,26 +322,56 @@ app.post("/webhooks/telegram", async (c) => {
 });
 
 // ── Chat Web embebible ───────────────────────────────────────────────────────
-function webCorsHeaders(c: { env: Env; req: { header: (k: string) => string | undefined } }) {
-  const allowed = c.env.WEB_ALLOWED_ORIGINS?.trim() || "*";
+function webCorsHeaders(c: { env: Env; req: { header: (k: string) => string | undefined; url: string } }) {
+  const allowed = c.env.WEB_ALLOWED_ORIGINS?.trim() || "";
   const reqOrigin = c.req.header("Origin");
-  const allowOrigin =
-    allowed === "*"
-      ? "*"
-      : allowed
-          .split(",")
-          .map((s) => s.trim())
-          .includes(reqOrigin ?? "")
-        ? (reqOrigin ?? "")
-        : "";
-  return {
-    "Access-Control-Allow-Origin": allowOrigin || "*",
+  let allowOrigin: string | null = null;
+
+  if (allowed === "*") {
+    allowOrigin = "*";
+  } else if (reqOrigin) {
+    if (allowed) {
+      const list = allowed
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (list.includes(reqOrigin)) allowOrigin = reqOrigin;
+    } else if (reqOrigin === new URL(c.req.url).origin) {
+      // Sin configuración explícita solo se permite el mismo origen.
+      allowOrigin = reqOrigin;
+    }
+  }
+
+  const headers: Record<string, string> = {
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, X-Web-Token",
   };
+  if (allowOrigin) headers["Access-Control-Allow-Origin"] = allowOrigin;
+  if (allowOrigin && allowOrigin !== "*") headers["Vary"] = "Origin";
+  return headers;
 }
 
 app.options("/web/*", (c) => new Response(null, { status: 204, headers: webCorsHeaders(c) }));
+
+app.post("/web/session", async (c) => {
+  const headers = webCorsHeaders(c);
+  const db = new Db(c.env.DB);
+  const ip = getClientIp(c);
+  const limit = await hitRateLimit(db, `web-session:${ip}`, {
+    max: 60,
+    windowMs: 60 * 60_000,
+  });
+  if (!limit.allowed) {
+    return c.json({ error: "Demasiadas sesiones, intenta más tarde" }, 429, headers);
+  }
+
+  const sessionId = generateWebSessionId();
+  const token = await signWebSession(c.env, sessionId);
+  if (!token) {
+    return c.json({ error: "Chat web no configurado" }, 503, headers);
+  }
+  return c.json({ sessionId, token }, 200, headers);
+});
 
 app.get("/widget.js", async (c) => {
   const cfg = await loadRestaurantConfig(c.env);
@@ -348,17 +389,25 @@ app.post("/web/send", async (c) => {
   const headers = webCorsHeaders(c);
   const payload = (await c.req.json().catch(() => null)) as {
     sessionId?: string;
+    token?: string;
     text?: string;
     displayName?: string;
   } | null;
 
   const sessionId = payload?.sessionId?.trim();
+  const token = payload?.token?.trim();
   const text = payload?.text?.trim();
-  if (!sessionId || !text) {
-    return c.json({ error: "sessionId y text requeridos" }, 400, headers);
+  if (!sessionId || !token || !text) {
+    return c.json({ error: "sessionId, token y text requeridos" }, 400, headers);
+  }
+  if (sessionId.length > 120 || text.length > 2000) {
+    return c.json({ error: "Mensaje o sesión demasiado largos" }, 400, headers);
+  }
+  if (!(await verifyWebSession(c.env, sessionId, token))) {
+    return c.json({ error: "Sesión de chat inválida o expirada" }, 401, headers);
   }
 
-  const ip = c.req.header("CF-Connecting-IP") || c.req.header("X-Forwarded-For") || "local";
+  const ip = getClientIp(c);
   const allowed = await checkWebRateLimit(new Db(c.env.DB), ip, sessionId);
   if (!allowed) {
     return c.json({ error: "Demasiados mensajes, espera unos minutos" }, 429, headers);
@@ -382,9 +431,13 @@ app.post("/web/send", async (c) => {
 app.get("/web/poll", async (c) => {
   const headers = webCorsHeaders(c);
   const sessionId = c.req.query("sessionId")?.trim();
+  const token = c.req.header("X-Web-Token")?.trim() || c.req.query("token")?.trim();
   const since = Number(c.req.query("since") ?? "0") || 0;
   if (!sessionId) {
     return c.json({ messages: [] }, 200, headers);
+  }
+  if (!(await verifyWebSession(c.env, sessionId, token))) {
+    return c.json({ error: "Sesión de chat inválida o expirada" }, 401, headers);
   }
 
   const db = new Db(c.env.DB);

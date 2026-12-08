@@ -1,9 +1,50 @@
 import type { Env } from "../env";
 import type { ChannelAdapter, OutgoingReply, SendResult } from "./types";
 import { Db } from "../db/client";
+import { hitRateLimit } from "../db/rateLimit";
+import { hmacSha256Hex, timingSafeEqual } from "./crypto";
 
 const RATE_LIMIT_WINDOW_MS = 10 * 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 25;
+const WEB_SESSION_TTL_MS = 24 * 3600_000;
+
+function webSessionSecret(env: Env): string | null {
+  return env.APP_SECRET?.trim() || env.DASHBOARD_PASSWORD?.trim() || null;
+}
+
+/** Id de sesión generado por el servidor (no por el navegador). */
+export function generateWebSessionId(): string {
+  return `web_${crypto.randomUUID().replace(/-/g, "")}`;
+}
+
+/** Token firmado que acredita la propiedad de un sessionId del chat web. */
+export async function signWebSession(
+  env: Env,
+  sessionId: string,
+  now = Date.now(),
+): Promise<string | null> {
+  const secret = webSessionSecret(env);
+  if (!secret) return null;
+  const exp = now + WEB_SESSION_TTL_MS;
+  const sig = await hmacSha256Hex(secret, `web:${sessionId}:${exp}`);
+  return `${exp}.${sig}`;
+}
+
+export async function verifyWebSession(
+  env: Env,
+  sessionId: string,
+  token: string | undefined | null,
+  now = Date.now(),
+): Promise<boolean> {
+  const secret = webSessionSecret(env);
+  if (!secret || !token) return false;
+  const [expStr, sig] = token.split(".");
+  if (!expStr || !sig) return false;
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || exp < now) return false;
+  const expected = await hmacSha256Hex(secret, `web:${sessionId}:${exp}`);
+  return timingSafeEqual(expected, sig);
+}
 
 /**
  * El canal web funciona por polling (/web/poll), por lo que SupportAgent ya
@@ -22,29 +63,19 @@ export async function checkWebRateLimit(
   sessionId: string,
   now = Date.now(),
 ): Promise<boolean> {
-  const keys = [`ip:${ip}`, `sess:${sessionId}`];
-  for (const key of keys) {
-    const row = await db.first<{ count: number; window_start: number }>(
-      "SELECT count, window_start FROM web_rate_limits WHERE key = ?",
-      [key],
-    );
-    if (!row || now - row.window_start > RATE_LIMIT_WINDOW_MS) {
-      await db.run(
-        `INSERT INTO web_rate_limits (key, count, window_start)
-         VALUES (?, 1, ?)
-         ON CONFLICT(key) DO UPDATE SET count = 1, window_start = excluded.window_start`,
-        [key, now],
-      );
-    } else if (row.count >= RATE_LIMIT_MAX_REQUESTS) {
-      return false;
-    } else {
-      await db.run(
-        "UPDATE web_rate_limits SET count = count + 1 WHERE key = ?",
-        [key],
-      );
-    }
-  }
-  return true;
+  const ipResult = await hitRateLimit(db, `ip:${ip}`, {
+    max: RATE_LIMIT_MAX_REQUESTS,
+    windowMs: RATE_LIMIT_WINDOW_MS,
+    now,
+  });
+  if (!ipResult.allowed) return false;
+
+  const sessionResult = await hitRateLimit(db, `sess:${sessionId}`, {
+    max: RATE_LIMIT_MAX_REQUESTS,
+    windowMs: RATE_LIMIT_WINDOW_MS,
+    now,
+  });
+  return sessionResult.allowed;
 }
 
 export function renderWidgetJs(origin: string, restaurantName: string): string {
@@ -55,13 +86,46 @@ export function renderWidgetJs(origin: string, restaurantName: string): string {
   window.__restauranteWidgetLoaded = true;
   var BASE = ${JSON.stringify(safeBase)};
   var TITLE = ${safeTitle};
-  var STORAGE_KEY = "restaurante_chat_sid";
-  var sid = localStorage.getItem(STORAGE_KEY);
-  if (!sid) {
-    sid = "web_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
-    localStorage.setItem(STORAGE_KEY, sid);
-  }
+  var STORAGE_KEY = "restaurante_chat_session";
   var lastTs = 0;
+  var session = null;
+  try { session = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null"); } catch (e) {}
+  if (!session || !session.sessionId || !session.token) session = null;
+  var sid = session ? session.sessionId : "";
+  var token = session ? session.token : "";
+  var sessionPromise = null;
+
+  function ensureSession() {
+    if (sid && token) return Promise.resolve({ sessionId: sid, token: token });
+    if (sessionPromise) return sessionPromise;
+    sessionPromise = fetch(BASE + "/web/session", { method: "POST" })
+      .then(function(r) {
+        if (!r.ok) throw new Error("session");
+        return r.json();
+      })
+      .then(function(data) {
+        if (!data || !data.sessionId || !data.token) throw new Error("session");
+        sid = data.sessionId;
+        token = data.token;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ sessionId: sid, token: token }));
+        } catch (e) {}
+        sessionPromise = null;
+        return { sessionId: sid, token: token };
+      })
+      .catch(function(err) {
+        sessionPromise = null;
+        throw err;
+      });
+    return sessionPromise;
+  }
+
+  function resetSession() {
+    sid = "";
+    token = "";
+    lastTs = 0;
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+  }
 
   var wrap = document.createElement("div");
   wrap.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:99999;font-family:system-ui,-apple-system,sans-serif;";
@@ -99,17 +163,26 @@ export function renderWidgetJs(origin: string, restaurantName: string): string {
     if (!txt) return;
     input.value = "";
     appendMsg("user", txt);
-    fetch(BASE + "/web/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId: sid, text: txt })
+    ensureSession().then(function(s) {
+      return fetch(BASE + "/web/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId: s.sessionId, token: s.token, text: txt })
+      });
+    }).then(function(r) {
+      if (r.status === 401) resetSession();
     }).catch(function(){});
   };
 
   setInterval(function(){
-    if (box.style.display === "none") return;
-    fetch(BASE + "/web/poll?sessionId=" + encodeURIComponent(sid) + "&since=" + lastTs)
-      .then(function(r){ return r.json(); })
+    if (box.style.display === "none" || !sid || !token) return;
+    fetch(BASE + "/web/poll?sessionId=" + encodeURIComponent(sid) + "&since=" + lastTs, {
+      headers: { "X-Web-Token": token }
+    })
+      .then(function(r) {
+        if (r.status === 401) { resetSession(); return null; }
+        return r.json();
+      })
       .then(function(data){
         if (!data || !Array.isArray(data.messages)) return;
         data.messages.forEach(function(m){

@@ -108,29 +108,69 @@ describe("Normalización por canal y chat web", () => {
     expect(msg?.text).toBe("Horario de hoy");
   });
 
-  it("sirve /widget.js y aplica rate limit en /web/send", async () => {
+  it("sirve /widget.js, emite sesión firmada y aplica rate limit en /web/send", async () => {
     const widgetRes = await app.fetch(new Request("http://localhost/widget.js"), ctx.env as any);
     expect(widgetRes.status).toBe(200);
     const js = await widgetRes.text();
     expect(js).toContain("/web/send");
+    expect(js).toContain("/web/session");
     expect(js).toContain("Burger Full");
+
+    const sessionRes = await app.fetch(
+      new Request("http://localhost/web/session", { method: "POST" }),
+      ctx.env as any,
+    );
+    expect(sessionRes.status).toBe(200);
+    const session = (await sessionRes.json()) as { sessionId: string; token: string };
+    expect(session.sessionId).toMatch(/^web_/);
+    expect(session.token).toContain(".");
+
+    const unauthorized = await app.fetch(
+      new Request("http://localhost/web/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "1.2.3.4" },
+        body: JSON.stringify({ sessionId: session.sessionId, text: "Sin token" }),
+      }),
+      ctx.env as any,
+    );
+    expect(unauthorized.status).toBe(400);
+
+    const badToken = await app.fetch(
+      new Request("http://localhost/web/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "1.2.3.4" },
+        body: JSON.stringify({ sessionId: session.sessionId, token: "999.fake", text: "Token falso" }),
+      }),
+      ctx.env as any,
+    );
+    expect(badToken.status).toBe(401);
 
     const okRes = await app.fetch(
       new Request("http://localhost/web/send", {
         method: "POST",
         headers: { "Content-Type": "application/json", "CF-Connecting-IP": "1.2.3.4" },
-        body: JSON.stringify({ sessionId: "sess_1", text: "Hola" }),
+        body: JSON.stringify({ sessionId: session.sessionId, token: session.token, text: "Hola" }),
       }),
       ctx.env as any,
     );
     expect(okRes.status).toBe(200);
 
     const pollRes = await app.fetch(
-      new Request("http://localhost/web/poll?sessionId=sess_1&since=0"),
+      new Request(
+        `http://localhost/web/poll?sessionId=${encodeURIComponent(session.sessionId)}&token=${encodeURIComponent(session.token)}&since=0`,
+      ),
       ctx.env as any,
     );
     expect(pollRes.status).toBe(200);
     const pollJson = (await pollRes.json()) as { messages: unknown[] };
     expect(Array.isArray(pollJson.messages)).toBe(true);
+
+    const pollBadToken = await app.fetch(
+      new Request(
+        `http://localhost/web/poll?sessionId=${encodeURIComponent(session.sessionId)}&token=999.fake&since=0`,
+      ),
+      ctx.env as any,
+    );
+    expect(pollBadToken.status).toBe(401);
   });
 });

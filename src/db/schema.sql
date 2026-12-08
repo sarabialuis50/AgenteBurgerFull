@@ -103,13 +103,18 @@ CREATE TABLE IF NOT EXISTS reservations (
   date TEXT NOT NULL,
   time TEXT NOT NULL,
   party_size INTEGER NOT NULL,
-  status TEXT NOT NULL DEFAULT 'pendiente',
+  status TEXT NOT NULL DEFAULT 'pendiente'
+    CHECK (status IN ('pendiente', 'confirmada', 'cancelada', 'completada')),
   notes TEXT,
   created_at INTEGER NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_reservations_date_time
   ON reservations(date, time);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_reservations_active_slot
+  ON reservations(date, time, table_id)
+  WHERE table_id IS NOT NULL AND status IN ('pendiente', 'confirmada');
 
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY,
@@ -125,7 +130,8 @@ CREATE TABLE IF NOT EXISTS orders (
   source TEXT NOT NULL DEFAULT 'bot',
   address TEXT,
   notes TEXT,
-  status TEXT NOT NULL DEFAULT 'nuevo',
+  status TEXT NOT NULL DEFAULT 'nuevo'
+    CHECK (status IN ('nuevo', 'preparando', 'listo', 'entregado', 'cancelado')),
   created_at INTEGER NOT NULL
 );
 

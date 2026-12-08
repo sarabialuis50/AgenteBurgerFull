@@ -94,7 +94,7 @@ export async function setAdminSessionCookie(
   c: Context<{ Bindings: Env }>,
   user: AdminSessionUser,
 ): Promise<void> {
-  const secret = c.env.DASHBOARD_PASSWORD;
+  const secret = c.env.APP_SECRET?.trim() || c.env.DASHBOARD_PASSWORD;
   if (!secret) return;
   const exp = Date.now() + SESSION_TTL_MS;
   const token = await signSessionToken(secret, user.id, exp);
@@ -104,6 +104,7 @@ export async function setAdminSessionCookie(
     sameSite: "Lax",
     path: "/",
     maxAge: Math.floor(SESSION_TTL_MS / 1000),
+    secure: new URL(c.req.url).protocol === "https:",
   });
 }
 
@@ -125,7 +126,8 @@ export async function resolveAdminUser(
   if (!pass) return null;
 
   const cookieToken = getCookie(c, SESSION_COOKIE);
-  const verified = await verifySessionToken(cookieToken, pass);
+  const sessionSecret = c.env.APP_SECRET?.trim() || pass;
+  const verified = await verifySessionToken(cookieToken, sessionSecret);
   if (verified) {
     if (verified.subId === ADMIN_USERNAME) {
       return SUPER_ADMIN_USER;
@@ -285,7 +287,8 @@ export function adminAuthMiddleware(): MiddlewareHandler<{ Bindings: Env }> {
     }
 
     const cookieToken = getCookie(c, SESSION_COOKIE);
-    const verified = await verifySessionToken(cookieToken, pass);
+    const sessionSecret = c.env.APP_SECRET?.trim() || pass;
+    const verified = await verifySessionToken(cookieToken, sessionSecret);
     if (!verified || verified.subId !== user.id) {
       await setAdminSessionCookie(c, user);
     }
