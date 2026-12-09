@@ -53,6 +53,28 @@ describe("Opción B: QR en Mesas, Enrutamiento Dual y Pantallas KDS Separadas", 
     const pageHtml = await pageRes.text();
     expect(pageHtml).toContain("Mesa 4");
     expect(pageHtml).toContain("Burger Doble Queso");
+    expect(pageHtml).toContain("ENVIAR PEDIDO A COCINA");
+    expect(pageHtml).not.toContain("Cocina Local");
+    expect(pageHtml).not.toContain("· Salón");
+
+    // Vista previa pública (/menu) y enlace "Ver menú" en /admin/menu
+    const previewRes = await app.fetch(new Request("http://localhost/menu"), ctx.env as any);
+    expect(previewRes.status).toBe(200);
+    const previewHtml = await previewRes.text();
+    expect(previewHtml).toContain("Carta Digital");
+    expect(previewHtml).toContain("Burger Doble Queso");
+    expect(previewHtml).toContain("ENVIAR PEDIDO A COCINA");
+    expect(previewHtml).not.toContain("Cocina Local");
+
+    const basic = Buffer.from(`admin:${ctx.env.DASHBOARD_PASSWORD}`).toString("base64");
+    const adminMenuRes = await app.fetch(
+      new Request("http://localhost/admin/menu", { headers: { Authorization: `Basic ${basic}` } }),
+      ctx.env as any,
+    );
+    expect(adminMenuRes.status).toBe(200);
+    const adminMenuHtml = await adminMenuRes.text();
+    expect(adminMenuHtml).toContain('href="/menu"');
+    expect(adminMenuHtml).toContain("Ver menú");
 
     const orderRes = await app.fetch(
       new Request(`http://localhost/mesa/${table.id}/order`, {

@@ -59,6 +59,7 @@ export function renderMenuView(items: MenuItemRow[], currency: string): string {
       </div>
       <div class="flex flex-wrap gap-2">
         <button type="button" onclick="openCreateModal()" class="px-3 py-2 rounded-lg bg-orange-600 hover:bg-orange-500 text-xs font-semibold text-white">+ Agregar producto</button>
+        <a href="/menu" target="_blank" class="px-3 py-2 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-700 text-xs font-semibold text-orange-300 inline-flex items-center gap-1.5">Ver menú ↗</a>
         <button type="button" onclick="downloadTemplate()" class="px-3 py-2 rounded-lg bg-stone-800 hover:bg-stone-700 text-xs font-medium text-stone-200">Descargar plantilla</button>
         <button type="button" onclick="exportMenuExcel()" class="px-3 py-2 rounded-lg bg-stone-800 hover:bg-stone-700 text-xs font-medium text-stone-200">Exportar Excel</button>
         <label class="px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-xs font-semibold text-white cursor-pointer">
