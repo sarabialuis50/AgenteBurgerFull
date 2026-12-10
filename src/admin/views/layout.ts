@@ -112,6 +112,16 @@ const BASE_STYLE = `<style>
   ::-webkit-scrollbar-track { background: #1c1917; }
   ::-webkit-scrollbar-thumb { background: #44403c; border-radius: 4px; }
   ::-webkit-scrollbar-thumb:hover { background: #ea580c; }
+
+  #admin-shell { transition: padding-left .18s ease; }
+  @media (min-width: 768px) {
+    #admin-sidebar { transition: transform .18s ease; }
+    html.sidebar-collapsed #admin-sidebar { transform: translateX(-101%); }
+    html.sidebar-collapsed #admin-shell { padding-left: 0 !important; }
+  }
+  @media (max-width: 767.98px) {
+    html.sidebar-collapsed #admin-sidebar { display: none; }
+  }
 </style>`;
 
 function findBreadcrumb(activeTab: AdminTab, fallbackTitle: string): { group: string; label: string } {
@@ -210,6 +220,17 @@ export function renderAdminLayout(opts: {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>${escapeHtml(opts.title)} · ${escapeHtml(opts.restaurantName)}</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("admin_sidebar_collapsed");
+        var collapsed = saved === null
+          ? window.matchMedia("(max-width: 1023px)").matches
+          : saved === "1";
+        if (collapsed) document.documentElement.classList.add("sidebar-collapsed");
+      } catch (e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -219,7 +240,7 @@ export function renderAdminLayout(opts: {
   ${opts.extraHead ?? ""}
 </head>
 <body class="bg-stone-950 text-stone-100 min-h-screen">
-  <aside class="w-full md:fixed md:inset-y-0 md:left-0 md:w-64 md:h-screen bg-stone-900 border-b md:border-b-0 md:border-r border-stone-800 flex flex-col z-40">
+  <aside id="admin-sidebar" class="w-full md:fixed md:inset-y-0 md:left-0 md:w-64 md:h-screen bg-stone-900 border-b md:border-b-0 md:border-r border-stone-800 flex flex-col z-40">
     <div class="px-4 py-3.5 border-b border-stone-800 shrink-0 flex items-center gap-3">
       <div class="w-9 h-9 rounded-lg bg-orange-600/20 border border-orange-500/40 flex items-center justify-center shrink-0 text-orange-400 font-mono font-bold text-sm">
         &gt;_
@@ -255,10 +276,17 @@ export function renderAdminLayout(opts: {
     </div>
   </aside>
 
-  <div class="md:pl-64 min-h-screen flex flex-col">
+  <div id="admin-shell" class="md:pl-64 min-h-screen flex flex-col">
     <header class="sticky top-0 z-30 bg-stone-950/90 backdrop-blur border-b border-stone-800/80 px-5 md:px-8 py-3 flex items-center justify-between gap-3">
-      <div class="min-w-0">
-        <div class="text-[10px] font-mono uppercase tracking-[0.16em] text-stone-500 truncate">${escapeHtml(crumb.group)} / ${escapeHtml(crumb.label)}</div>
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button type="button" id="admin-sidebar-toggle" title="Ocultar barra lateral (Ctrl+Shift+S)"
+          aria-label="Mostrar u ocultar barra lateral" aria-controls="admin-sidebar" aria-expanded="true"
+          class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-stone-900 border border-stone-800 hover:border-stone-700 text-stone-300 hover:text-stone-100 cursor-pointer transition shrink-0">
+          <i data-lucide="panel-left" class="w-4 h-4"></i>
+        </button>
+        <div class="min-w-0">
+          <div class="text-[10px] font-mono uppercase tracking-[0.16em] text-stone-500 truncate">${escapeHtml(crumb.group)} / ${escapeHtml(crumb.label)}</div>
+        </div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         ${ordersRefreshBtnHtml}
@@ -646,6 +674,44 @@ export function renderAdminLayout(opts: {
             if (curIcon) curIcon.classList.remove("animate-spin");
             ordersRefreshBtn.disabled = false;
           }
+        });
+      }
+      var SIDEBAR_KEY = "admin_sidebar_collapsed";
+      var sidebarToggle = document.getElementById("admin-sidebar-toggle");
+      var rootEl = document.documentElement;
+
+      function isSidebarCollapsed() {
+        return rootEl.classList.contains("sidebar-collapsed");
+      }
+      function applySidebarState(collapsed, persist) {
+        rootEl.classList.toggle("sidebar-collapsed", collapsed);
+        if (sidebarToggle) {
+          sidebarToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+          sidebarToggle.title = (collapsed ? "Mostrar" : "Ocultar") + " barra lateral (Ctrl+Shift+S)";
+        }
+        if (persist) {
+          try { localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0"); } catch (e) {}
+        }
+        if (!collapsed && window.innerWidth < 768) window.scrollTo(0, 0);
+      }
+
+      if (sidebarToggle) {
+        applySidebarState(isSidebarCollapsed(), false);
+        sidebarToggle.addEventListener("click", function () {
+          applySidebarState(!isSidebarCollapsed(), true);
+        });
+        document.addEventListener("keydown", function (e) {
+          if ((e.ctrlKey || e.metaKey) && e.shiftKey && String(e.key).toLowerCase() === "s") {
+            e.preventDefault();
+            applySidebarState(!isSidebarCollapsed(), true);
+          }
+        });
+        document.querySelectorAll("#admin-sidebar a").forEach(function (link) {
+          link.addEventListener("click", function () {
+            if (window.innerWidth < 768) {
+              try { localStorage.setItem(SIDEBAR_KEY, "1"); } catch (e) {}
+            }
+          });
         });
       }
     })();
