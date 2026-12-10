@@ -269,7 +269,7 @@ export function renderAdminLayout(opts: {
       </div>
       <div class="min-w-0 flex-1 sidebar-brand-text">
         <div class="text-sm font-bold text-stone-100 truncate">${escapeHtml(botDisplayName)}</div>
-        <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-stone-400">Panel · Restaurante</div>
+        <div class="text-[9px] font-mono uppercase tracking-[0.08em] text-stone-400 truncate">Panel · Restaurante</div>
       </div>
       <button type="button" id="admin-sidebar-toggle" title="Ocultar barra lateral (Ctrl+Shift+S)"
         aria-label="Ocultar barra lateral" aria-controls="admin-sidebar" aria-expanded="true"
