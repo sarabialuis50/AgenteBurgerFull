@@ -17,6 +17,7 @@ export function renderTableMenuPage(opts: {
   menuItems: MenuItemRow[];
   paymentMethods: PaymentMethodRow[];
   baseUrl: string;
+  preview?: boolean;
 }): string {
   const grouped = new Map<string, MenuItemRow[]>();
   for (const item of opts.menuItems) {
@@ -51,15 +52,12 @@ export function renderTableMenuPage(opts: {
                   .map(
                     (it) => `<div class="bg-stone-900 border border-stone-800 rounded-2xl p-4 flex flex-col justify-between gap-3">
                       <div>
-                        <div class="flex items-start justify-between gap-2">
-                          <h3 class="font-bold text-sm text-stone-100">${escapeHtml(it.name)}</h3>
-                          <span class="font-mono font-bold text-sm text-emerald-400 shrink-0">$${it.price.toLocaleString("es-CO")}</span>
-                        </div>
+                        <h3 class="font-bold text-sm text-stone-100">${escapeHtml(it.name)}</h3>
                         ${it.description ? `<p class="text-xs text-stone-400 mt-1 leading-relaxed">${escapeHtml(it.description)}</p>` : ""}
                         ${it.notes ? `<p class="text-[11px] text-amber-400/90 mt-1.5">${escapeHtml(it.notes)}</p>` : ""}
                       </div>
                       <div class="flex items-center justify-between pt-2 border-t border-stone-800/70">
-                        <span class="text-[10px] font-mono text-stone-500">${escapeHtml(opts.currency)}</span>
+                        <span class="font-mono font-bold text-sm text-emerald-400">$${it.price.toLocaleString("es-CO")}</span>
                         <div class="flex items-center gap-2" data-item-controls="${escapeHtml(it.id)}">
                           <button type="button" data-dec="${escapeHtml(it.id)}" class="hidden w-8 h-8 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-100 font-bold text-sm items-center justify-center cursor-pointer">-</button>
                           <span data-qty="${escapeHtml(it.id)}" class="hidden font-mono text-xs font-bold text-stone-100 min-w-[18px] text-center">0</span>
@@ -79,6 +77,7 @@ export function renderTableMenuPage(opts: {
     tableName: opts.table.name,
     currency: opts.currency,
     baseUrl: opts.baseUrl,
+    preview: Boolean(opts.preview),
     items: opts.menuItems.map((m) => ({ id: m.id, name: m.name, price: m.price })),
   };
 
@@ -102,15 +101,14 @@ export function renderTableMenuPage(opts: {
   </style>
 </head>
 <body class="bg-stone-950 text-stone-100 min-h-screen pb-28">
-  <header class="sticky top-0 z-30 bg-stone-950/95 backdrop-blur border-b border-stone-800 px-4 py-3.5">
-    <div class="max-w-3xl mx-auto flex items-center justify-between gap-3">
+  <header class="sticky top-0 z-30 bg-stone-950/95 backdrop-blur border-b border-stone-800 py-3.5">
+    <div class="max-w-3xl mx-auto px-4 flex items-center justify-between gap-3">
       <div class="min-w-0">
         <div class="text-[10px] font-mono uppercase tracking-[0.16em] text-orange-400">Carta Digital QR · ${escapeHtml(opts.restaurantName)}</div>
-        <h1 class="text-lg font-bold text-stone-100 truncate">${escapeHtml(opts.table.name)} <span class="text-xs font-normal text-stone-400">· ${escapeHtml(opts.table.zone)}</span></h1>
+        <h1 class="text-lg font-bold text-stone-100 truncate">${escapeHtml(opts.table.name)}</h1>
       </div>
-      <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-semibold shrink-0">Cocina Local</span>
     </div>
-    ${categories.length > 0 ? `<div class="max-w-3xl mx-auto mt-3 flex gap-2 overflow-x-auto pb-1">${catTabsHtml}</div>` : ""}
+    ${categories.length > 0 ? `<div class="max-w-3xl mx-auto px-4 mt-3 flex gap-2 overflow-x-auto pb-1">${catTabsHtml}</div>` : ""}
   </header>
 
   <main class="max-w-3xl mx-auto px-4 py-5 space-y-7">
@@ -121,7 +119,7 @@ export function renderTableMenuPage(opts: {
     <!-- Order Checkout Section -->
     <section id="checkout-panel" class="hidden bg-stone-900 border border-stone-800 rounded-2xl p-5 space-y-4">
       <div class="flex items-center justify-between">
-        <h2 class="text-base font-bold text-stone-100">Tu Comanda · ${escapeHtml(opts.table.name)}</h2>
+        <h2 class="text-base font-bold text-stone-100">${opts.preview ? "Tu Comanda" : `Tu Comanda · ${escapeHtml(opts.table.name)}`}</h2>
         <button type="button" id="clear-cart-btn" class="text-xs text-stone-400 hover:text-rose-400 cursor-pointer">Vaciar</button>
       </div>
 
@@ -156,7 +154,7 @@ export function renderTableMenuPage(opts: {
           <div id="checkout-total" class="text-xl font-mono font-bold text-emerald-400">$0</div>
         </div>
         <button type="button" id="submit-order-btn" class="h-11 px-5 rounded-xl bg-orange-500 hover:bg-orange-400 text-stone-950 font-bold text-xs uppercase tracking-wider cursor-pointer transition">
-          Enviar Pedido a Cocina del Local
+          ENVIAR PEDIDO A COCINA
         </button>
       </div>
     </section>
@@ -183,8 +181,8 @@ export function renderTableMenuPage(opts: {
   </main>
 
   <!-- Sticky Bottom Cart Bar -->
-  <div id="sticky-bar" class="hidden fixed bottom-0 inset-x-0 z-40 bg-stone-900/95 backdrop-blur border-t border-stone-800 px-4 py-3">
-    <div class="max-w-3xl mx-auto flex items-center justify-between gap-3">
+  <div id="sticky-bar" class="hidden fixed bottom-0 inset-x-0 z-40 bg-stone-900/95 backdrop-blur border-t border-stone-800 py-3">
+    <div class="max-w-3xl mx-auto px-4 flex items-center justify-between gap-3">
       <div>
         <div class="text-xs text-stone-400"><span id="bar-count">0</span> producto(s) seleccionados</div>
         <div id="bar-total" class="text-base font-mono font-bold text-emerald-400">$0</div>
@@ -201,7 +199,7 @@ export function renderTableMenuPage(opts: {
       let deliveryType = "mesa";
 
       function fmt(n) {
-        return "$" + Math.round(Number(n || 0)).toLocaleString("es-CO") + " " + DATA.currency;
+        return "$" + Math.round(Number(n || 0)).toLocaleString("es-CO");
       }
 
       function esc(s) {
@@ -334,6 +332,11 @@ export function renderTableMenuPage(opts: {
       if (submitBtn) {
         submitBtn.addEventListener("click", async () => {
           if (cart.size === 0) return;
+          if (DATA.preview) {
+            errBox.textContent = "Vista previa del menú: para enviar pedidos reales a cocina, escanea el código QR de una mesa desde Mesas → QR Mesa.";
+            errBox.classList.remove("hidden");
+            return;
+          }
           submitBtn.disabled = true;
           submitBtn.textContent = "Enviando a cocina...";
           errBox.classList.add("hidden");
@@ -390,7 +393,7 @@ export function renderTableMenuPage(opts: {
             errBox.classList.remove("hidden");
           } finally {
             submitBtn.disabled = false;
-            submitBtn.textContent = "Enviar Pedido a Cocina del Local";
+            submitBtn.textContent = "ENVIAR PEDIDO A COCINA";
           }
         });
       }

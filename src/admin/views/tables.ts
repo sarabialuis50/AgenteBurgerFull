@@ -18,7 +18,7 @@ const TABLE_STATUS_META: Record<
   { label: string; dot: string; badgeCls: string; borderStyle: string }
 > = {
   disponible: {
-    label: "Desocupada / Disponible",
+    label: "Disponible",
     dot: "bg-emerald-400",
     badgeCls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
     borderStyle: "border-color: rgba(52, 211, 153, 0.35); box-shadow: inset 0 -22px 32px -28px rgba(16, 185, 129, 0.45);",
@@ -104,7 +104,7 @@ export function renderTablesView(
                 ? "bg-red-500/15 hover:bg-red-500/25 text-red-200 border-red-500/40"
                 : "bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border-emerald-500/40"
             }">
-            ${isAvail ? "Marcar como Ocupada" : "Marcar como Desocupada / Disponible"}
+            ${isAvail ? "Marcar como Ocupada" : "Marcar como Disponible"}
           </button>
 
           <div class="flex items-center justify-between gap-2">
@@ -134,7 +134,7 @@ export function renderTablesView(
           <h1 class="text-2xl font-bold">Mesas del Restaurante</h1>
           <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider leading-none bg-orange-500/20 text-orange-300 border border-orange-500/40">Pro</span>
         </div>
-        <p class="text-sm text-stone-400">El agente de IA solo reserva mesas marcadas como <strong class="text-emerald-300">Desocupada / Disponible</strong> y verifica cruces por fecha y hora.</p>
+        <p class="text-sm text-stone-400">El agente de IA solo reserva mesas marcadas como <strong class="text-emerald-300">Disponible</strong> y verifica cruces por fecha y hora.</p>
       </div>
       <div class="flex gap-2">
         <a href="/admin/reservations" class="px-3 py-2 rounded-lg bg-stone-800 hover:bg-stone-700 text-xs font-medium text-stone-200">Ver Reservas</a>
@@ -148,7 +148,7 @@ export function renderTablesView(
         <div id="statTotal" class="text-2xl font-bold text-stone-100 mt-1">${tables.length}</div>
       </div>
       <div class="bg-stone-900 border border-stone-800 rounded-xl p-4">
-        <div class="text-xs text-stone-400">Desocupadas / Disponibles</div>
+        <div class="text-xs text-stone-400">Disponibles</div>
         <div id="statAvail" class="text-2xl font-bold text-emerald-400 mt-1">${availableCount}</div>
         <div id="statSeats" class="text-xs text-stone-500 mt-0.5">${availableSeats} puestos libres</div>
       </div>
@@ -169,7 +169,7 @@ export function renderTablesView(
       </select>
       <select id="statusFilter" onchange="filterTables()" class="bg-stone-900 border border-stone-800 rounded-lg px-3 py-2 text-xs text-stone-100">
         <option value="">Todos los estados</option>
-        <option value="disponible">Desocupada / Disponible</option>
+        <option value="disponible">Disponible</option>
         <option value="ocupada">Ocupada</option>
         <option value="reservada">Reservada</option>
         <option value="inactiva">Inactiva</option>
@@ -203,7 +203,7 @@ export function renderTablesView(
             <div>
               <label class="text-xs text-stone-400">Estado inicial</label>
               <select name="status" id="tStatus" class="w-full mt-1 bg-stone-950 border border-stone-700 rounded-lg px-3 py-2 text-sm">
-                <option value="disponible">Desocupada / Disponible</option>
+                <option value="disponible">Disponible</option>
                 <option value="ocupada">Ocupada</option>
                 <option value="reservada">Reservada</option>
                 <option value="inactiva">Inactiva</option>
@@ -274,7 +274,7 @@ export function renderTablesView(
             card.style.cssText = "border-color: rgba(52, 211, 153, 0.35); box-shadow: inset 0 -22px 32px -28px rgba(16, 185, 129, 0.45);";
             badge.className = "status-badge inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full border bg-emerald-500/15 text-emerald-300 border-emerald-500/40";
             dot.className = "status-dot w-1.5 h-1.5 rounded-full bg-emerald-400";
-            text.textContent = "Desocupada / Disponible";
+            text.textContent = "Disponible";
             btn.className = "toggle-btn w-full py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer bg-red-500/15 hover:bg-red-500/25 text-red-200 border-red-500/40";
             btn.textContent = "Marcar como Ocupada";
           } else {
@@ -283,7 +283,7 @@ export function renderTablesView(
             dot.className = "status-dot w-1.5 h-1.5 rounded-full bg-red-400";
             text.textContent = "Ocupada";
             btn.className = "toggle-btn w-full py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border-emerald-500/40";
-            btn.textContent = "Marcar como Desocupada / Disponible";
+            btn.textContent = "Marcar como Disponible";
           }
           refreshTableStats();
         } finally {

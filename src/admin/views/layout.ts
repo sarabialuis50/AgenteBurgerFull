@@ -196,6 +196,14 @@ export function renderAdminLayout(opts: {
     ? `<a href="/admin/agent-settings" class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-stone-900 border border-stone-800 hover:border-stone-700 text-[11px] font-mono text-stone-200 shrink-0 transition">${botPillInner}</a>`
     : `<span class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-stone-900 border border-stone-800 text-[11px] font-mono text-stone-200 shrink-0">${botPillInner}</span>`;
 
+  const ordersRefreshBtnHtml =
+    opts.activeTab === "orders"
+      ? `<button type="button" id="admin-orders-refresh-btn" title="Actualizar estado de pedidos"
+          class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-stone-900 border border-stone-800 hover:border-orange-500/60 text-stone-300 hover:text-orange-300 cursor-pointer transition">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+        </button>`
+      : "";
+
   return `<!doctype html>
 <html lang="es">
 <head>
@@ -253,6 +261,7 @@ export function renderAdminLayout(opts: {
         <div class="text-[10px] font-mono uppercase tracking-[0.16em] text-stone-500 truncate">${escapeHtml(crumb.group)} / ${escapeHtml(crumb.label)}</div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
+        ${ordersRefreshBtnHtml}
         ${
           canAnyNotif
             ? `<button type="button" id="admin-sound-btn" title="Activar o silenciar sonido de alertas"
@@ -607,6 +616,37 @@ export function renderAdminLayout(opts: {
       if (btn) {
         pollFeed();
         setInterval(pollFeed, 10000);
+      }
+
+      var ordersRefreshBtn = document.getElementById("admin-orders-refresh-btn");
+      if (ordersRefreshBtn) {
+        ordersRefreshBtn.addEventListener("click", async function () {
+          var icon = ordersRefreshBtn.querySelector("svg, i");
+          if (icon) icon.classList.add("animate-spin");
+          ordersRefreshBtn.disabled = true;
+          try {
+            var res = await fetch(window.location.href, { cache: "no-store" });
+            if (res.ok) {
+              var htmlText = await res.text();
+              var doc = new DOMParser().parseFromString(htmlText, "text/html");
+              var nextMain = doc.querySelector("main");
+              var curMain = document.querySelector("main");
+              if (nextMain && curMain) {
+                curMain.innerHTML = nextMain.innerHTML;
+                if (window.lucide) lucide.createIcons();
+                if (btn) await pollFeed();
+                return;
+              }
+            }
+            window.location.reload();
+          } catch (e) {
+            window.location.reload();
+          } finally {
+            var curIcon = ordersRefreshBtn.querySelector("svg, i");
+            if (curIcon) curIcon.classList.remove("animate-spin");
+            ordersRefreshBtn.disabled = false;
+          }
+        });
       }
     })();
   </script>

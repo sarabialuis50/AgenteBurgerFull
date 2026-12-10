@@ -111,6 +111,38 @@ app.get("/pagos/:slug", async (c) => {
   );
 });
 
+// ── Vista previa pública de la Carta Digital (/menu) ─────────────────────────
+app.get("/menu", async (c) => {
+  const db = new Db(c.env.DB);
+  const cfg = await loadRestaurantConfig(c.env);
+  const menuItems = await new MenuRepo(db).listAvailableCached(true);
+  const paymentsRepo = new PaymentsRepo(db);
+  await paymentsRepo.ensureDefaults();
+  const paymentMethods = await paymentsRepo.listEnabled();
+  const baseUrl = (c.env.DASHBOARD_BASE_URL?.trim() || new URL(c.req.url).origin).replace(/\/$/, "");
+
+  return c.html(
+    renderTableMenuPage({
+      restaurantName: cfg.restaurantName,
+      currency: cfg.currency,
+      table: {
+        id: "preview",
+        name: "Carta Digital",
+        zone: "",
+        capacity: 0,
+        status: "disponible",
+        notes: "",
+        sort: 0,
+        updated_at: 0,
+      },
+      menuItems,
+      paymentMethods,
+      baseUrl,
+      preview: true,
+    }),
+  );
+});
+
 // ── Carta Pública QR por Mesa (/mesa/:tableId) ───────────────────────────────
 app.get("/mesa/:tableId", async (c) => {
   const db = new Db(c.env.DB);
