@@ -114,6 +114,9 @@ const BASE_STYLE = `<style>
   ::-webkit-scrollbar-thumb:hover { background: #ea580c; }
 
   #admin-shell { transition: padding-left .18s ease; }
+  #admin-sidebar-toggle-floating { display: none; }
+  html.sidebar-collapsed #admin-sidebar-toggle-floating { display: inline-flex; }
+  html.sidebar-collapsed #admin-header { padding-left: 3.75rem; }
   @media (min-width: 768px) {
     #admin-sidebar { transition: transform .18s ease; }
     html.sidebar-collapsed #admin-sidebar { transform: translateX(-101%); }
@@ -240,15 +243,25 @@ export function renderAdminLayout(opts: {
   ${opts.extraHead ?? ""}
 </head>
 <body class="bg-stone-950 text-stone-100 min-h-screen">
+  <button type="button" id="admin-sidebar-toggle-floating" title="Mostrar barra lateral (Ctrl+Shift+S)"
+    aria-label="Mostrar barra lateral" aria-controls="admin-sidebar" aria-expanded="false"
+    class="fixed top-2.5 left-3 z-50 items-center justify-center w-8 h-8 rounded-lg bg-stone-900 border border-stone-800 hover:border-orange-500/60 text-stone-300 hover:text-orange-300 cursor-pointer shadow-lg transition">
+    <i data-lucide="panel-left" class="w-4 h-4"></i>
+  </button>
   <aside id="admin-sidebar" class="w-full md:fixed md:inset-y-0 md:left-0 md:w-64 md:h-screen bg-stone-900 border-b md:border-b-0 md:border-r border-stone-800 flex flex-col z-40">
     <div class="px-4 py-3.5 border-b border-stone-800 shrink-0 flex items-center gap-3">
       <div class="w-9 h-9 rounded-lg bg-orange-600/20 border border-orange-500/40 flex items-center justify-center shrink-0 text-orange-400 font-mono font-bold text-sm">
         &gt;_
       </div>
-      <div class="min-w-0">
+      <div class="min-w-0 flex-1">
         <div class="text-sm font-bold text-stone-100 truncate">${escapeHtml(botDisplayName)}</div>
         <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-stone-400">Panel · Restaurante</div>
       </div>
+      <button type="button" id="admin-sidebar-toggle" title="Ocultar barra lateral (Ctrl+Shift+S)"
+        aria-label="Ocultar barra lateral" aria-controls="admin-sidebar" aria-expanded="true"
+        class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-stone-950 border border-stone-700 hover:border-orange-500/60 text-stone-300 hover:text-orange-300 cursor-pointer transition shrink-0">
+        <i data-lucide="panel-left" class="w-4 h-4"></i>
+      </button>
     </div>
 
     <nav class="flex-1 md:overflow-y-auto px-2.5 py-2">
@@ -277,16 +290,9 @@ export function renderAdminLayout(opts: {
   </aside>
 
   <div id="admin-shell" class="md:pl-64 min-h-screen flex flex-col">
-    <header class="sticky top-0 z-30 bg-stone-950/90 backdrop-blur border-b border-stone-800/80 px-5 md:px-8 py-3 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <button type="button" id="admin-sidebar-toggle" title="Ocultar barra lateral (Ctrl+Shift+S)"
-          aria-label="Mostrar u ocultar barra lateral" aria-controls="admin-sidebar" aria-expanded="true"
-          class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-stone-900 border border-stone-800 hover:border-stone-700 text-stone-300 hover:text-stone-100 cursor-pointer transition shrink-0">
-          <i data-lucide="panel-left" class="w-4 h-4"></i>
-        </button>
-        <div class="min-w-0">
-          <div class="text-[10px] font-mono uppercase tracking-[0.16em] text-stone-500 truncate">${escapeHtml(crumb.group)} / ${escapeHtml(crumb.label)}</div>
-        </div>
+    <header id="admin-header" class="sticky top-0 z-30 bg-stone-950/90 backdrop-blur border-b border-stone-800/80 px-5 md:px-8 py-3 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="text-[10px] font-mono uppercase tracking-[0.16em] text-stone-500 truncate">${escapeHtml(crumb.group)} / ${escapeHtml(crumb.label)}</div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         ${ordersRefreshBtnHtml}
@@ -678,6 +684,7 @@ export function renderAdminLayout(opts: {
       }
       var SIDEBAR_KEY = "admin_sidebar_collapsed";
       var sidebarToggle = document.getElementById("admin-sidebar-toggle");
+      var sidebarToggleFloating = document.getElementById("admin-sidebar-toggle-floating");
       var rootEl = document.documentElement;
 
       function isSidebarCollapsed() {
@@ -689,16 +696,22 @@ export function renderAdminLayout(opts: {
           sidebarToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
           sidebarToggle.title = (collapsed ? "Mostrar" : "Ocultar") + " barra lateral (Ctrl+Shift+S)";
         }
+        if (sidebarToggleFloating) {
+          sidebarToggleFloating.setAttribute("aria-expanded", collapsed ? "false" : "true");
+        }
         if (persist) {
           try { localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0"); } catch (e) {}
         }
         if (!collapsed && window.innerWidth < 768) window.scrollTo(0, 0);
       }
 
-      if (sidebarToggle) {
+      if (sidebarToggle || sidebarToggleFloating) {
         applySidebarState(isSidebarCollapsed(), false);
-        sidebarToggle.addEventListener("click", function () {
-          applySidebarState(!isSidebarCollapsed(), true);
+        [sidebarToggle, sidebarToggleFloating].forEach(function (toggleBtn) {
+          if (!toggleBtn) return;
+          toggleBtn.addEventListener("click", function () {
+            applySidebarState(!isSidebarCollapsed(), true);
+          });
         });
         document.addEventListener("keydown", function (e) {
           if ((e.ctrlKey || e.metaKey) && e.shiftKey && String(e.key).toLowerCase() === "s") {
