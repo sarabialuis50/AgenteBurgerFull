@@ -114,16 +114,30 @@ const BASE_STYLE = `<style>
   ::-webkit-scrollbar-thumb:hover { background: #ea580c; }
 
   #admin-shell { transition: padding-left .18s ease; }
+  #admin-sidebar { transition: width .18s ease; }
   #admin-sidebar-toggle-floating { display: none; }
-  html.sidebar-collapsed #admin-sidebar-toggle-floating { display: inline-flex; }
-  html.sidebar-collapsed #admin-header { padding-left: 3.75rem; }
+  .sidebar-rail-only { display: none; }
   @media (min-width: 768px) {
-    #admin-sidebar { transition: transform .18s ease; }
-    html.sidebar-collapsed #admin-sidebar { transform: translateX(-101%); }
-    html.sidebar-collapsed #admin-shell { padding-left: 0 !important; }
+    html.sidebar-collapsed #admin-sidebar { width: 4rem; overflow-x: hidden; }
+    html.sidebar-collapsed #admin-sidebar .sidebar-logo,
+    html.sidebar-collapsed #admin-sidebar .sidebar-brand-text,
+    html.sidebar-collapsed #admin-sidebar .sidebar-label,
+    html.sidebar-collapsed #admin-sidebar .sidebar-badge,
+    html.sidebar-collapsed #admin-sidebar .sidebar-section-title,
+    html.sidebar-collapsed #admin-sidebar .sidebar-profile-text,
+    html.sidebar-collapsed #admin-sidebar .sidebar-footer-links { display: none; }
+    html.sidebar-collapsed #admin-sidebar .sidebar-header { justify-content: center; padding-left: 0; padding-right: 0; }
+    html.sidebar-collapsed #admin-sidebar nav { padding-left: .5rem; padding-right: .5rem; }
+    html.sidebar-collapsed #admin-sidebar nav a { justify-content: center; padding: .5rem 0; border-left-width: 0; border-radius: .5rem; }
+    html.sidebar-collapsed #admin-sidebar .sidebar-profile { justify-content: center; padding-left: 0; padding-right: 0; }
+    html.sidebar-collapsed #admin-sidebar .sidebar-rail-only { display: flex; }
+    html.sidebar-collapsed #admin-sidebar .sidebar-section + .sidebar-section { border-top: 1px solid #292524; padding-top: .35rem; }
+    html.sidebar-collapsed #admin-shell { padding-left: 4rem !important; }
   }
   @media (max-width: 767.98px) {
     html.sidebar-collapsed #admin-sidebar { display: none; }
+    html.sidebar-collapsed #admin-sidebar-toggle-floating { display: inline-flex; }
+    html.sidebar-collapsed #admin-header { padding-left: 3.75rem; }
   }
 </style>`;
 
@@ -168,19 +182,19 @@ export function renderAdminLayout(opts: {
           : item.badge === "Basic +"
             ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider leading-none bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">Basic +</span>`
             : "";
-    return `<a href="${item.href}"${item.external ? ' target="_blank"' : ""} class="flex items-center gap-2.5 px-3 py-1.5 rounded-r-lg text-[13px] transition ${cls}">
+    return `<a href="${item.href}"${item.external ? ' target="_blank"' : ""} title="${escapeHtml(item.label)}" class="flex items-center gap-2.5 px-3 py-1.5 rounded-r-lg text-[13px] transition ${cls}">
       <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0 ${active ? "text-orange-400" : "text-stone-400"}"></i>
-      <span class="truncate">${escapeHtml(item.label)}</span>
-      ${badgeHtml}
-      ${item.external ? '<span class="ml-auto text-[10px] text-stone-500 shrink-0">↗</span>' : ""}
+      <span class="truncate sidebar-label">${escapeHtml(item.label)}</span>
+      ${badgeHtml ? `<span class="sidebar-badge inline-flex items-center">${badgeHtml}</span>` : ""}
+      ${item.external ? '<span class="ml-auto text-[10px] text-stone-500 shrink-0 sidebar-badge">↗</span>' : ""}
     </a>`;
   };
 
   const sectionsHtml = NAV_SECTIONS.map((sec) => {
     const visibleItems = sec.items.filter((item) => can(item.id));
     if (visibleItems.length === 0) return "";
-    return `<div class="mb-3">
-      <div class="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-500">${escapeHtml(sec.title)}</div>
+    return `<div class="mb-3 sidebar-section">
+      <div class="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-500 sidebar-section-title">${escapeHtml(sec.title)}</div>
       <div class="space-y-0.5">
         ${visibleItems.map((item) => renderItem(item)).join("")}
       </div>
@@ -249,11 +263,11 @@ export function renderAdminLayout(opts: {
     <i data-lucide="panel-left" class="w-4 h-4"></i>
   </button>
   <aside id="admin-sidebar" class="w-full md:fixed md:inset-y-0 md:left-0 md:w-64 md:h-screen bg-stone-900 border-b md:border-b-0 md:border-r border-stone-800 flex flex-col z-40">
-    <div class="px-4 py-3.5 border-b border-stone-800 shrink-0 flex items-center gap-3">
-      <div class="w-9 h-9 rounded-lg bg-orange-600/20 border border-orange-500/40 flex items-center justify-center shrink-0 text-orange-400 font-mono font-bold text-sm">
+    <div class="px-4 py-3.5 border-b border-stone-800 shrink-0 flex items-center gap-3 sidebar-header">
+      <div class="w-9 h-9 rounded-lg bg-orange-600/20 border border-orange-500/40 flex items-center justify-center shrink-0 text-orange-400 font-mono font-bold text-sm sidebar-logo">
         &gt;_
       </div>
-      <div class="min-w-0 flex-1">
+      <div class="min-w-0 flex-1 sidebar-brand-text">
         <div class="text-sm font-bold text-stone-100 truncate">${escapeHtml(botDisplayName)}</div>
         <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-stone-400">Panel · Restaurante</div>
       </div>
@@ -270,11 +284,11 @@ export function renderAdminLayout(opts: {
     </nav>
 
     <div class="shrink-0 border-t border-stone-800 p-3 space-y-2.5 bg-stone-900/95">
-      <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-stone-950/80 border border-stone-800">
+      <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-stone-950/80 border border-stone-800 sidebar-profile">
         <div class="w-7 h-7 rounded-md bg-orange-500/15 border border-orange-500/30 flex items-center justify-center shrink-0 text-orange-400">
           <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
         </div>
-        <div class="min-w-0 flex-1">
+        <div class="min-w-0 flex-1 sidebar-profile-text">
           <div class="text-xs font-semibold text-stone-100 truncate">${escapeHtml(profileTitle)}</div>
           <div class="flex items-center gap-1.5 text-[10px] text-emerald-400">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
@@ -282,7 +296,10 @@ export function renderAdminLayout(opts: {
           </div>
         </div>
       </div>
-      <div class="flex items-center justify-between px-1 text-[11px] text-stone-400">
+      <a href="/admin/logout" title="Salir" aria-label="Salir" class="sidebar-rail-only items-center justify-center w-full py-2 rounded-lg bg-stone-950/80 border border-stone-800 text-stone-400 hover:text-rose-300 transition">
+        <i data-lucide="log-out" class="w-4 h-4"></i>
+      </a>
+      <div class="flex items-center justify-between px-1 text-[11px] text-stone-400 sidebar-footer-links">
         <a href="/privacidad" target="_blank" class="hover:text-stone-200 underline">Privacidad</a>
         <a href="/admin/logout" class="hover:text-red-400">Salir</a>
       </div>
