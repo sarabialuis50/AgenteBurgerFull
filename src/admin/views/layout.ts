@@ -8,6 +8,7 @@ export type AdminTab =
   | "tables"
   | "reservations"
   | "orders"
+  | "customers"
   | "payments"
   | "kb"
   | "agent-settings"
@@ -47,6 +48,7 @@ const NAV_SECTIONS: NavSection[] = [
       { id: "menu", label: "Menú", href: "/admin/menu", icon: "utensils" },
       { id: "tables", label: "Mesas", href: "/admin/tables", icon: "armchair", badge: "Pro" },
       { id: "orders", label: "Pedidos", href: "/admin/orders", icon: "shopping-bag" },
+      { id: "customers", label: "Clientes", href: "/admin/customers", icon: "users-round" },
       { id: "reservations", label: "Reservas", href: "/admin/reservations", icon: "calendar-check", badge: "Pro" },
     ],
   },
@@ -223,13 +225,23 @@ export function renderAdminLayout(opts: {
     ? `<a href="/admin/agent-settings" class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-stone-900 border border-stone-800 hover:border-stone-700 text-[11px] font-mono text-stone-200 shrink-0 transition">${botPillInner}</a>`
     : `<span class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-stone-900 border border-stone-800 text-[11px] font-mono text-stone-200 shrink-0">${botPillInner}</span>`;
 
-  const ordersRefreshBtnHtml =
-    opts.activeTab === "orders"
-      ? `<button type="button" id="admin-orders-refresh-btn" title="Actualizar estado de pedidos"
+  const refreshTab = String(opts.activeTab);
+  const showRefreshBtn =
+    refreshTab === "orders" || refreshTab === "tables" || refreshTab === "reservations";
+  const refreshTitle =
+    refreshTab === "orders"
+      ? "Actualizar estado de pedidos"
+      : refreshTab === "tables"
+        ? "Actualizar mesas"
+        : refreshTab === "reservations"
+          ? "Actualizar reservas"
+          : "Actualizar";
+  const ordersRefreshBtnHtml = showRefreshBtn
+    ? `<button type="button" id="admin-orders-refresh-btn" data-rerun-scripts="${refreshTab === "orders" ? "0" : "1"}" title="${refreshTitle}"
           class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-stone-900 border border-stone-800 hover:border-orange-500/60 text-stone-300 hover:text-orange-300 cursor-pointer transition">
           <i data-lucide="refresh-cw" class="w-4 h-4"></i>
         </button>`
-      : "";
+    : "";
 
   return `<!doctype html>
 <html lang="es">
@@ -684,6 +696,14 @@ export function renderAdminLayout(opts: {
               var curMain = document.querySelector("main");
               if (nextMain && curMain) {
                 curMain.innerHTML = nextMain.innerHTML;
+                if (ordersRefreshBtn.getAttribute("data-rerun-scripts") === "1") {
+                  curMain.querySelectorAll("script").forEach(function (oldScript) {
+                    var fresh = document.createElement("script");
+                    if (oldScript.src) fresh.src = oldScript.src;
+                    else fresh.textContent = oldScript.textContent;
+                    oldScript.parentNode.replaceChild(fresh, oldScript);
+                  });
+                }
                 if (window.lucide) lucide.createIcons();
                 if (btn) await pollFeed();
                 return;

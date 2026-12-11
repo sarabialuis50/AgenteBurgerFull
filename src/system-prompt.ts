@@ -45,6 +45,12 @@ export function buildRestaurantSystemPrompt(
       ]
     : [];
 
+  const customerRules = [
+    "- Base de clientes: cada pedido registra automáticamente al comprador con su nombre, teléfono y dirección. No necesitas llamar a ninguna herramienta adicional para eso.",
+    "- Si un cliente nuevo te comparte nombre, teléfono y dirección sin haber hecho un pedido, o si necesitas corregir/actualizar la dirección o el teléfono de un cliente, llama a `registrarCliente`.",
+    "- Nunca inventes teléfonos ni direcciones: pide y confirma los datos antes de registrarlos y no pidas datos que ya tienes en la conversación.",
+  ];
+
   const handoffRules = sp.handoff
     ? [
         "- Si el cliente pide hablar con una persona/gerente, tiene una queja o hace una pregunta para la cual no encuentras respuesta en `consultarMenu` ni en `buscarConocimiento`, llama a `handoffHumano` indicando el motivo y resumiendo exactamente qué necesita el cliente.",
@@ -76,6 +82,7 @@ export function buildRestaurantSystemPrompt(
     ...reservationRules,
     ...orderRules,
     ...paymentRules,
+    ...customerRules,
     ...reviewRules,
     "- Para políticas, alérgenos, zonas de cobertura, o preguntas frecuentes, usa `buscarConocimiento`.",
     ...handoffRules,

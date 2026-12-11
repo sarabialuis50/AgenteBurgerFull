@@ -21,6 +21,7 @@ export const ADMIN_SECTION_GROUPS: { title: string; sections: AdminSectionDef[] 
       { key: "menu", label: "Menú", group: "Operación diaria" },
       { key: "tables", label: "Mesas", group: "Operación diaria" },
       { key: "orders", label: "Pedidos", group: "Operación diaria" },
+      { key: "customers", label: "Clientes", group: "Operación diaria" },
       { key: "reservations", label: "Reservas", group: "Operación diaria" },
     ],
   },
@@ -66,6 +67,7 @@ export const SECTION_HOME: Record<string, string> = {
   menu: "/admin/menu",
   tables: "/admin/tables",
   orders: "/admin/orders",
+  customers: "/admin/customers",
   reservations: "/admin/reservations",
   "agent-settings": "/admin/agent-settings",
   improvements: "/admin/improvements",
@@ -84,12 +86,12 @@ export const ROLE_PRESETS: { id: string; label: string; sections: string[] }[] =
   {
     id: "pedidos",
     label: "Encargado de Pedidos",
-    sections: ["overview", "conversations", "menu", "tables", "orders", "reservations"],
+    sections: ["overview", "conversations", "menu", "tables", "orders", "customers", "reservations"],
   },
   {
     id: "operacion_kds",
     label: "Operación + Cocinas KDS",
-    sections: ["overview", "conversations", "menu", "tables", "orders", "reservations", "kds-oculta", "kds-local"],
+    sections: ["overview", "conversations", "menu", "tables", "orders", "customers", "reservations", "kds-oculta", "kds-local"],
   },
   {
     id: "cocina",
@@ -170,6 +172,9 @@ export function sectionForPath(path: string): string | null {
       return "tables";
     case "orders":
       return "orders";
+    case "customers":
+    case "clientes":
+      return "customers";
     case "reservations":
       return "reservations";
     case "agent-settings":

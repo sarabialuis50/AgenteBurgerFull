@@ -9,6 +9,7 @@ import { MenuRepo, validateMenuImportRows } from "../db/menu";
 import { TablesRepo, type TableStatus } from "../db/tables";
 import { ReservationsRepo, isValidReservationStatus } from "../db/reservations";
 import { OrdersRepo, isValidOrderStatus, releaseTableIfNoActiveOrders } from "../db/orders";
+import { CustomersRepo, validateCustomerImportRows } from "../db/customers";
 import { PaymentsRepo } from "../db/payments";
 import { TicketsRepo } from "../db/tickets";
 import { KbRepo } from "../db/kb";
@@ -47,6 +48,7 @@ import { MENU_SHEETJS_HEAD, renderMenuView } from "./views/menu";
 import { TABLES_QR_HEAD, renderTablesView } from "./views/tables";
 import { renderReservationsView } from "./views/reservations";
 import { renderOrdersView } from "./views/orders";
+import { CUSTOMERS_SHEETJS_HEAD, renderCustomersView } from "./views/customers";
 import { renderPaymentsView } from "./views/payments";
 import { renderKbEditorView, renderKbView } from "./views/kb";
 import { renderAgentSettingsView } from "./views/agentSettings";
@@ -590,6 +592,109 @@ adminApp.post("/orders/:id/status", async (c) => {
   }
 
   return c.redirect("/admin/orders", 303);
+});
+
+// ── Base de clientes ─────────────────────────────────────────────────────────
+function customerStatusFromBody(raw: unknown): "nuevo" | "antiguo" {
+  return String(raw ?? "nuevo").trim().toLowerCase() === "antiguo" ? "antiguo" : "nuevo";
+}
+
+adminApp.get("/clientes", (c) => c.redirect("/admin/customers", 302));
+
+adminApp.get("/customers", async (c) => {
+  const db = new Db(c.env.DB);
+  const cfg = await loadRestaurantConfig(c.env);
+  const repo = new CustomersRepo(db);
+  const search = (c.req.query("q") ?? "").trim();
+  const status = c.req.query("status") || "all";
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const [customers, stats] = await Promise.all([
+    repo.listAll({ search, status }),
+    repo.stats(monthStart),
+  ]);
+
+  return c.html(
+    renderAdminLayout({
+      title: "Clientes",
+      activeTab: "customers",
+      restaurantName: cfg.restaurantName,
+      botActive: cfg.botActive,
+      user: getCurrentAdminUser(c),
+      extraHead: CUSTOMERS_SHEETJS_HEAD,
+      body: renderCustomersView(customers, stats, {
+        msg: c.req.query("msg"),
+        error: c.req.query("error"),
+      }),
+    }),
+  );
+});
+
+adminApp.post("/customers", async (c) => {
+  const body = await c.req.parseBody();
+  try {
+    const customer = await new CustomersRepo(new Db(c.env.DB)).create({
+      name: String(body.name ?? ""),
+      phone: String(body.phone ?? ""),
+      address: String(body.address ?? ""),
+      status: customerStatusFromBody(body.status),
+      notes: String(body.notes ?? ""),
+    });
+    return c.redirect(
+      `/admin/customers?msg=${encodeURIComponent(`Cliente ${customer.name} creado correctamente.`)}`,
+      303,
+    );
+  } catch (e) {
+    const err = e instanceof Error ? e.message : "No se pudo crear el cliente.";
+    return c.redirect(`/admin/customers?error=${encodeURIComponent(err)}`, 303);
+  }
+});
+
+adminApp.post("/customers/import", async (c) => {
+  const payload = (await c.req.json().catch(() => null)) as {
+    mode?: "replace" | "upsert";
+    rows?: Record<string, unknown>[];
+  } | null;
+  const rows = Array.isArray(payload?.rows) ? payload!.rows : [];
+  if (rows.length === 0) {
+    return c.json({ error: "No hay filas para importar" }, 400);
+  }
+  const { valid, errors } = validateCustomerImportRows(rows);
+  if (errors.length > 0) {
+    return c.json({ error: "Errores de validación", errors }, 400);
+  }
+  try {
+    const mode = payload?.mode === "replace" ? "replace" : "upsert";
+    const result = await new CustomersRepo(new Db(c.env.DB)).bulkImport(valid, mode);
+    return c.json({ ok: true, ...result });
+  } catch (e) {
+    return c.json(
+      { error: e instanceof Error ? e.message : "No se pudo importar la lista de clientes" },
+      400,
+    );
+  }
+});
+
+adminApp.post("/customers/:id", async (c) => {
+  const body = await c.req.parseBody();
+  try {
+    await new CustomersRepo(new Db(c.env.DB)).update(c.req.param("id"), {
+      name: String(body.name ?? ""),
+      phone: String(body.phone ?? ""),
+      address: String(body.address ?? ""),
+      status: customerStatusFromBody(body.status),
+      notes: String(body.notes ?? ""),
+    });
+    return c.redirect("/admin/customers?msg=Cliente+actualizado", 303);
+  } catch (e) {
+    const err = e instanceof Error ? e.message : "No se pudo actualizar el cliente.";
+    return c.redirect(`/admin/customers?error=${encodeURIComponent(err)}`, 303);
+  }
+});
+
+adminApp.post("/customers/:id/delete", async (c) => {
+  await new CustomersRepo(new Db(c.env.DB)).remove(c.req.param("id"));
+  return c.redirect("/admin/customers?msg=Cliente+eliminado", 303);
 });
 
 // ── Medios de pago ───────────────────────────────────────────────────────────

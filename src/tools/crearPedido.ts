@@ -13,6 +13,7 @@ import {
 } from "../db/orders";
 import { TablesRepo } from "../db/tables";
 import { PaymentsRepo } from "../db/payments";
+import { CustomersRepo } from "../db/customers";
 import { loadRestaurantConfig } from "../config";
 
 function norm(s: string): string {
@@ -167,6 +168,26 @@ export async function createValidatedOrder(
   await paymentsRepo.ensureDefaults();
   const enabledPayments = await paymentsRepo.listEnabled();
 
+  // Base de clientes: registra automáticamente al comprador si aún no existe.
+  let customerRegistered: { id: string; created: boolean } | null = null;
+  try {
+    const record = await new CustomersRepo(db).recordPurchase({
+      name: input.nombre,
+      phone: input.telefono,
+      address: input.direccion,
+      amount: total,
+      conversationId: input.conversationId ?? null,
+    });
+    if (record) {
+      customerRegistered = { id: record.customer.id, created: record.created };
+    }
+  } catch (e) {
+    console.warn(
+      "[crearPedido] no se pudo registrar el cliente:",
+      e instanceof Error ? e.message : String(e),
+    );
+  }
+
   return {
     ok: true,
     pedidoId: id,
@@ -184,6 +205,9 @@ export async function createValidatedOrder(
     total,
     moneda: cfg.currency,
     mediosPagoDisponibles: enabledPayments.map((p) => p.name),
+    clienteRegistrado: customerRegistered
+      ? { creado: customerRegistered.created }
+      : undefined,
   };
 }
 

@@ -9,6 +9,7 @@ import { crearPedidoTool } from "./crearPedido";
 import { consultarMediosPagoTool } from "./mediosPago";
 import { handoffHumanoTool } from "./handoffHumano";
 import { buscarConocimientoTool } from "./buscarConocimiento";
+import { registrarClienteTool } from "./registrarCliente";
 
 export interface BuildToolsOptions {
   baseUrl?: string;
@@ -26,6 +27,7 @@ export function buildRestaurantTools(
     consultarMenu: consultarMenuTool(env),
     consultarHorario: consultarHorarioTool(env),
     buscarConocimiento: buscarConocimientoTool(env),
+    registrarCliente: registrarClienteTool(env, getConversationId),
   };
 
   if (sp.reservations !== false) {

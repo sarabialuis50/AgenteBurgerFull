@@ -26,7 +26,7 @@ Asistente omnicanal para restaurantes sobre **Cloudflare Workers** (Hono, D1, Du
   - Anti-spam (3 idénticos en últimos 5 → cooldown 1 h) y tope diario (50 turnos → descanso 12 h).
   - Página pública de privacidad (`/privacidad`) sin login.
 - **Panel `/admin`** (HTTP Basic Auth usuario `admin` + `DASHBOARD_PASSWORD`):
-  - Resumen, Conversaciones (responder como humano, pausar/devolver al bot, etiquetas), Menú, Reservas, Pedidos, Conocimiento, Ajustes, Métricas y Costos.
+  - Resumen, Conversaciones (responder como humano, pausar/devolver al bot, etiquetas), Menú, Reservas, Pedidos, **Clientes** (base de clientes con indicadores, alta manual, importación/exportación Excel y registro automático al comprar), Conocimiento, Ajustes, Métricas y Costos.
 
 ---
 

@@ -46,6 +46,30 @@ describe("Panel Administrativo (/admin)", () => {
     }
   });
 
+  it("muestra el botón de actualizar listado en Pedidos, Mesas y Reservas", async () => {
+    const headers = authHeaders(ctx.env.DASHBOARD_PASSWORD);
+    const expectations: Array<[string, string]> = [
+      ["/admin/orders", "Actualizar estado de pedidos"],
+      ["/admin/tables", "Actualizar mesas"],
+      ["/admin/reservations", "Actualizar reservas"],
+    ];
+    for (const [path, title] of expectations) {
+      const res = await app.fetch(new Request(`http://localhost${path}`, { headers }), ctx.env as any);
+      expect(res.status).toBe(200);
+      const html = await res.text();
+      expect(html).toContain('id="admin-orders-refresh-btn"');
+      expect(html).toContain(`title="${title}"`);
+      expect(html).toContain('data-lucide="refresh-cw"');
+    }
+
+    const overviewRes = await app.fetch(
+      new Request("http://localhost/admin/overview", { headers }),
+      ctx.env as any,
+    );
+    const overviewHtml = await overviewRes.text();
+    expect(overviewHtml).not.toContain('id="admin-orders-refresh-btn"');
+  });
+
   it("permite crear producto y alternar disponibilidad vía /admin/menu/:id/toggle", async () => {
     const headers = authHeaders(ctx.env.DASHBOARD_PASSWORD);
 
