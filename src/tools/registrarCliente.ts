@@ -7,30 +7,46 @@ import { CustomersRepo } from "../db/customers";
 export function registrarClienteTool(env: Env, getConversationId: () => string | null) {
   return tool({
     description:
-      "Registra o actualiza un cliente en la base de clientes (nombre, teléfono, dirección y estado). Úsalo cuando un cliente nuevo comparta sus datos sin haber hecho un pedido, o para corregir su dirección/teléfono. Los pedidos registran al cliente automáticamente.",
+      "Registra o actualiza el cliente de ESTA conversación (nombre, teléfono, dirección y notas). Úsalo cuando un cliente nuevo comparta sus datos sin haber hecho un pedido. Los pedidos registran al cliente automáticamente. No puedes cambiar el estado nuevo/antiguo ni los datos de un cliente que pertenece a otra conversación.",
     inputSchema: z.object({
-      nombre: z.string().min(1).describe("Nombre completo del cliente"),
-      telefono: z.string().optional().describe("Teléfono o WhatsApp de contacto"),
-      direccion: z.string().optional().describe("Dirección de entrega"),
-      estado: z
-        .enum(["nuevo", "antiguo"])
+      nombre: z.string().min(1).max(120).describe("Nombre completo del cliente"),
+      telefono: z
+        .string()
+        .max(30)
         .optional()
-        .describe("Estado del cliente; por defecto nuevo"),
-      notas: z.string().optional().describe("Preferencias, alérgenos o referencias de entrega"),
+        .describe("Teléfono o WhatsApp de contacto"),
+      direccion: z
+        .string()
+        .max(300)
+        .optional()
+        .describe("Dirección de entrega"),
+      notas: z
+        .string()
+        .max(500)
+        .optional()
+        .describe("Preferencias, alérgenos o referencias de entrega"),
     }),
     execute: async (args) => {
       try {
-        const { customer, created } = await new CustomersRepo(new Db(env.DB)).registerContact({
+        const { customer, created, updated } = await new CustomersRepo(
+          new Db(env.DB),
+        ).registerContact({
           name: args.nombre,
           phone: args.telefono,
           address: args.direccion,
-          status: args.estado,
           notes: args.notas,
           conversationId: getConversationId(),
         });
         return {
           ok: true,
           creado: created,
+          actualizado: updated,
+          ...(created || updated
+            ? {}
+            : {
+                aviso:
+                  "El cliente ya existe y está vinculado a otra conversación. No se modificaron sus datos; pide al cliente confirmar por el canal original o deriva al restaurante.",
+              }),
           cliente: {
             nombre: customer.name,
             telefono: customer.phone || undefined,

@@ -110,7 +110,7 @@ describe("Sección Mejoras (Autoevaluación y Automejora reversible)", () => {
     expect(await new KbRepo(db).listAll()).toHaveLength(0);
   });
 
-  it("modo copiloto auto-aplica solo mejoras seguras (needs_human_input = 0)", async () => {
+  it("modo copiloto auto-aplica solo conocimientos seguros y nunca lecciones", async () => {
     const db = new Db(ctx.db);
     const repo = new ImprovementsRepo(db);
 
@@ -126,18 +126,27 @@ describe("Sección Mejoras (Autoevaluación y Automejora reversible)", () => {
       content: "Falta definir el horario de festivos.",
       needsHumanInput: true,
     });
+    await repo.create({
+      kind: "conocimiento",
+      title: "Empaque para llevar",
+      content: "Los pedidos para llevar se entregan en bolsa sellada.",
+      needsHumanInput: false,
+    });
 
     await new SettingsRepo(db).set(SETTING_KEYS.IMPROVEMENTS_MODE, "copilot");
     const auto = await runCopilotAutoApply(ctx.env as any);
     expect(auto.applied).toBe(1);
 
     const pending = await repo.listPending();
-    expect(pending).toHaveLength(1);
-    expect(pending[0].needs_human_input).toBe(1);
+    expect(pending).toHaveLength(2);
+    expect(pending.some((p) => p.kind === "leccion")).toBe(true);
+    expect(pending.some((p) => p.needs_human_input === 1)).toBe(true);
 
-    const active = await repo.listActiveLessons();
-    expect(active).toHaveLength(1);
-    expect(active[0].applied_by).toBe("copilot");
+    // Ninguna lección se aplica automáticamente.
+    expect(await repo.listActiveLessons()).toHaveLength(0);
+
+    const docs = await new KbRepo(db).listAll();
+    expect(docs.map((d) => d.title)).toContain("Empaque para llevar");
   });
 
   it("soporta rutas /admin/improvements, /admin/mejoras y acciones apply/dismiss/mode", async () => {

@@ -47,7 +47,8 @@ export function buildRestaurantSystemPrompt(
 
   const customerRules = [
     "- Base de clientes: cada pedido registra automáticamente al comprador con su nombre, teléfono y dirección. No necesitas llamar a ninguna herramienta adicional para eso.",
-    "- Si un cliente nuevo te comparte nombre, teléfono y dirección sin haber hecho un pedido, o si necesitas corregir/actualizar la dirección o el teléfono de un cliente, llama a `registrarCliente`.",
+    "- Si un cliente nuevo te comparte nombre, teléfono y dirección sin haber hecho un pedido, llama a `registrarCliente`. Solo puedes actualizar los datos del cliente de esta misma conversación; nunca cambies el estado nuevo/antiguo ni los datos de otra persona.",
+    "- Si `registrarCliente` responde `actualizado: false`, no inventes que ya quedó guardado: pide al cliente confirmar por el canal original o deriva al restaurante con `handoffHumano`.",
     "- Nunca inventes teléfonos ni direcciones: pide y confirma los datos antes de registrarlos y no pidas datos que ya tienes en la conversación.",
   ];
 

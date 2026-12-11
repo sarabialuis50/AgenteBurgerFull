@@ -693,8 +693,12 @@ adminApp.post("/customers/:id", async (c) => {
 });
 
 adminApp.post("/customers/:id/delete", async (c) => {
-  await new CustomersRepo(new Db(c.env.DB)).remove(c.req.param("id"));
-  return c.redirect("/admin/customers?msg=Cliente+eliminado", 303);
+  const report = await new CustomersRepo(new Db(c.env.DB)).deleteWithData(c.req.param("id"));
+  if (!report.found) {
+    return c.redirect("/admin/customers?error=Cliente+no+encontrado", 303);
+  }
+  const msg = `Cliente eliminado. Datos anonimizados en ${report.orders} pedido(s), ${report.messages} mensaje(s), ${report.leads} lead(s) y ${report.reservations} reserva(s).`;
+  return c.redirect(`/admin/customers?msg=${encodeURIComponent(msg)}`, 303);
 });
 
 // ── Medios de pago ───────────────────────────────────────────────────────────

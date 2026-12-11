@@ -6,6 +6,7 @@ import { purgeExpiredDedup } from "../db/dedup";
 import { pickAdapter } from "../channels/router";
 import type { ChannelId } from "../channels/types";
 import { detectImprovements, runCopilotAutoApply } from "../improvements/engine";
+import { runRetention } from "../db/retention";
 
 const RETENTION_MS = 365 * 24 * 3600_000;
 const FOLLOWUP_IDLE_MS = 24 * 3600_000;
@@ -14,6 +15,8 @@ const FOLLOWUP_MAX_AGE_MS = 72 * 3600_000;
 export interface DailyCronReport {
   purgedMessages: number;
   purgedDedup: number;
+  purgedConversations: number;
+  anonymizedOrders: number;
   followupsSent: number;
   surveysSent: number;
 }
@@ -23,9 +26,10 @@ export async function runDailyCron(env: Env, now = Date.now()): Promise<DailyCro
   const msgs = new MessagesRepo(db);
   const cfg = await loadRestaurantConfig(env);
 
-  // 1. Purga de mensajes > 12 meses y deduplicaciones vencidas
+  // 1. Purga de mensajes > 12 meses, conversaciones antiguas y PII de pedidos
   const purgedMessages = await msgs.purgeOlderThan(now - RETENTION_MS);
   const purgedDedup = await purgeExpiredDedup(db, now);
+  const retention = await runRetention(db, now);
 
   let followupsSent = 0;
   let surveysSent = 0;
@@ -120,5 +124,12 @@ export async function runDailyCron(env: Env, now = Date.now()): Promise<DailyCro
     console.warn("[dailyCron] improvements failed:", e instanceof Error ? e.message : String(e));
   }
 
-  return { purgedMessages, purgedDedup, followupsSent, surveysSent };
+  return {
+    purgedMessages,
+    purgedDedup,
+    purgedConversations: retention.conversations,
+    anonymizedOrders: retention.ordersAnonymized,
+    followupsSent,
+    surveysSent,
+  };
 }

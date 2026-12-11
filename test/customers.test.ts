@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { Db } from "../src/db/client";
 import { CustomersRepo, validateCustomerImportRows } from "../src/db/customers";
+import { ConversationsRepo } from "../src/db/conversations";
+import { MessagesRepo } from "../src/db/messages";
 import { MenuRepo, invalidateMenuCache } from "../src/db/menu";
 import { createValidatedOrder } from "../src/tools/crearPedido";
 import { sectionForPath } from "../src/admin/permissions";
@@ -108,23 +110,215 @@ describe("Base de clientes (Clientes): registro, compras, importación y panel",
     expect(customers[0].total_spent).toBe(60000);
   });
 
-  it("registra contactos desde el agente sin duplicar y actualiza su dirección", async () => {
+  it("registra contactos desde el agente solo dentro de su conversación", async () => {
     const repo = new CustomersRepo(new Db(ctx.db));
     const first = await repo.registerContact({
       name: "Julián",
       phone: "3112223344",
       address: "Calle 1",
+      conversationId: "conv-julian",
     });
     expect(first.created).toBe(true);
+    expect(first.updated).toBe(false);
 
     const second = await repo.registerContact({
       name: "Julián",
       phone: "3112223344",
       address: "Calle 99 #10-10",
+      conversationId: "conv-julian",
     });
     expect(second.created).toBe(false);
+    expect(second.updated).toBe(true);
     expect(await repo.listAll()).toHaveLength(1);
     expect(second.customer.address).toBe("Calle 99 #10-10");
+  });
+
+  it("no actualiza clientes por nombre ni desde otra conversación", async () => {
+    const repo = new CustomersRepo(new Db(ctx.db));
+    const original = await repo.registerContact({
+      name: "Carlos Pérez",
+      phone: "3115550000",
+      address: "Dirección original",
+      conversationId: "conv-carlos",
+    });
+
+    // Mismo nombre, teléfono distinto: debe crear otro cliente, no reutilizar por nombre.
+    const homonimo = await repo.registerContact({
+      name: "Carlos Pérez",
+      phone: "3115551111",
+      address: "Otra dirección",
+      conversationId: "conv-otro-carlos",
+    });
+    expect(homonimo.created).toBe(true);
+    expect(await repo.listAll()).toHaveLength(2);
+
+    // Mismo teléfono desde otra conversación: no puede sobrescribir los datos ajenos.
+    const intruso = await repo.registerContact({
+      name: "Carlos Pérez",
+      phone: "3115550000",
+      address: "Dirección falsa",
+      conversationId: "conv-intruso",
+    });
+    expect(intruso.created).toBe(false);
+    expect(intruso.updated).toBe(false);
+    const refreshed = await repo.getById(original.customer.id);
+    expect(refreshed?.address).toBe("Dirección original");
+  });
+
+  it("no modifica al cliente de otra conversación cuando llega una compra con su teléfono", async () => {
+    const db = new Db(ctx.db);
+    const repo = new CustomersRepo(db);
+
+    const first = await repo.recordPurchase({
+      name: "Dueña Original",
+      phone: "3007778899",
+      address: "Calle Verdadera",
+      amount: 25000,
+      conversationId: "conv-duena",
+    });
+    expect(first?.created).toBe(true);
+
+    const intruso = await repo.recordPurchase({
+      name: "Hombre Intruso",
+      phone: "3007778899",
+      address: "Dirección falsa",
+      amount: 99000,
+      conversationId: "conv-intruso",
+    });
+    expect(intruso?.created).toBe(false);
+    expect(intruso?.updated).toBe(false);
+
+    const refreshed = await repo.findByPhone("3007778899");
+    expect(refreshed?.name).toBe("Dueña Original");
+    expect(refreshed?.address).toBe("Calle Verdadera");
+    expect(refreshed?.orders_count).toBe(1);
+    expect(refreshed?.total_spent).toBe(25000);
+  });
+
+  it("no duplica clientes sin teléfono dentro de la misma conversación", async () => {
+    const repo = new CustomersRepo(new Db(ctx.db));
+    const first = await repo.recordPurchase({
+      name: "Cliente Sin Teléfono",
+      amount: 10000,
+      conversationId: "conv-sin-telefono",
+    });
+    expect(first?.created).toBe(true);
+
+    const second = await repo.recordPurchase({
+      name: "Cliente Sin Teléfono",
+      amount: 15000,
+      conversationId: "conv-sin-telefono",
+    });
+    expect(second?.created).toBe(false);
+    expect(second?.updated).toBe(true);
+
+    const all = await repo.listAll();
+    expect(all).toHaveLength(1);
+    expect(all[0].orders_count).toBe(2);
+    expect(all[0].total_spent).toBe(25000);
+  });
+
+  it("elimina al cliente y anonimiza sus datos en cascada sin borrar los importes de pedidos", async () => {
+    const db = new Db(ctx.db);
+    const repo = new CustomersRepo(db);
+    const conv = await new ConversationsRepo(db).getOrCreate(
+      "whatsapp",
+      "573009998877",
+      "Cliente a eliminar",
+    );
+    const customer = await repo.create({
+      name: "Eliminar Pronto",
+      phone: "3009998877",
+      address: "Calle Privada 1",
+      notes: "Alergia a nueces",
+    });
+    await db.run("UPDATE customers SET conversation_id = ? WHERE id = ?", [conv.id, customer.id]);
+
+    await new MessagesRepo(db).append({
+      conversationId: conv.id,
+      role: "user",
+      content: "Mi dirección es Calle Privada 1",
+    });
+
+    const orderId = crypto.randomUUID();
+    await db.run(
+      `INSERT INTO orders
+       (id, conversation_id, customer_name, customer_phone, items_json, total, delivery_type,
+        kitchen_station, source, address, notes, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'entregado', ?)`,
+      [
+        orderId,
+        conv.id,
+        "Eliminar Pronto",
+        "3009998877",
+        JSON.stringify([{ menuItemId: "m1", name: "Burger", quantity: 1, unitPrice: 25000, subtotal: 25000 }]),
+        25000,
+        "domicilio",
+        "cocina_oculta",
+        "bot",
+        "Calle Privada 1",
+        "Sin cebolla",
+        Date.now(),
+      ],
+    );
+
+    const leadId = crypto.randomUUID();
+    await db.run(
+      `INSERT INTO leads (id, conversation_id, name, phone, status, created_at)
+       VALUES (?, ?, ?, ?, 'nuevo', ?)`,
+      [leadId, conv.id, "Eliminar Pronto", "3009998877", Date.now()],
+    );
+
+    const reservationId = crypto.randomUUID();
+    await db.run(
+      `INSERT INTO reservations
+       (id, conversation_id, name, phone, date, time, party_size, status, notes, created_at)
+       VALUES (?, ?, ?, ?, '2026-12-20', '19:00', 2, 'confirmada', 'Cumpleaños', ?)`,
+      [reservationId, conv.id, "Eliminar Pronto", "3009998877", Date.now()],
+    );
+
+    const report = await repo.deleteWithData(customer.id);
+    expect(report.found).toBe(true);
+    expect(report.conversations).toBe(1);
+    expect(report.messages).toBeGreaterThanOrEqual(1);
+    expect(report.orders).toBe(1);
+    expect(report.leads).toBe(1);
+    expect(report.reservations).toBe(1);
+
+    expect(await repo.getById(customer.id)).toBeNull();
+    expect(
+      await db.all("SELECT id FROM messages WHERE conversation_id = ?", [conv.id]),
+    ).toHaveLength(0);
+    expect(await db.first("SELECT id FROM leads WHERE id = ?", [leadId])).toBeNull();
+
+    const order = await db.first<{
+      customer_name: string | null;
+      customer_phone: string | null;
+      address: string | null;
+      notes: string | null;
+      total: number;
+    }>("SELECT customer_name, customer_phone, address, notes, total FROM orders WHERE id = ?", [
+      orderId,
+    ]);
+    expect(order?.customer_name).toBe("Cliente eliminado");
+    expect(order?.customer_phone).toBeNull();
+    expect(order?.address).toBeNull();
+    expect(order?.notes).toBeNull();
+    expect(order?.total).toBe(25000);
+
+    const reservation = await db.first<{
+      name: string;
+      phone: string | null;
+      notes: string | null;
+    }>("SELECT name, phone, notes FROM reservations WHERE id = ?", [reservationId]);
+    expect(reservation?.name).toBe("Cliente eliminado");
+    expect(reservation?.phone).toBeNull();
+    expect(reservation?.notes).toBeNull();
+
+    const anonymizedConv = await new ConversationsRepo(db).getById(conv.id);
+    expect(anonymizedConv?.display_name).toBeNull();
+    expect(anonymizedConv?.channel_user_id).toBe(`anon:${conv.id}`);
+    expect(anonymizedConv?.metadata).toBeNull();
   });
 
   it("importa por teléfono en modo upsert y reemplaza la base en modo replace", async () => {

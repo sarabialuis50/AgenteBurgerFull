@@ -279,7 +279,7 @@ export function renderCustomersView(
         class="w-8 h-8 inline-flex items-center justify-center rounded-md text-stone-200 hover:bg-stone-700 transition cursor-pointer">
         <i data-lucide="pencil" class="w-4 h-4"></i>
       </button>
-      <form id="customerMenuDeleteForm" method="POST" action="" class="inline" onsubmit="return confirm('¿Eliminar este cliente de la base de clientes?')">
+      <form id="customerMenuDeleteForm" method="POST" action="" class="inline" onsubmit="return confirm('¿Eliminar este cliente? También se borrarán sus mensajes y se anonimizarán sus datos en pedidos, reservas y conversaciones.')">
         <button type="submit" title="Eliminar cliente" aria-label="Eliminar cliente"
           class="w-8 h-8 inline-flex items-center justify-center rounded-md text-red-300 hover:bg-red-900/60 hover:text-red-200 transition cursor-pointer">
           <i data-lucide="trash-2" class="w-4 h-4"></i>

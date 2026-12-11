@@ -251,6 +251,14 @@ export async function applyImprovement(
   if (item.status === "applied") return { ok: true };
 
   if (item.kind === "leccion") {
+    // Las lecciones modifican el comportamiento del bot: siempre requieren revisión humana,
+    // incluso cuando el modo copiloto está activo.
+    if (appliedBy === "copilot") {
+      return {
+        ok: false,
+        error: "Las lecciones requieren aprobación manual del administrador.",
+      };
+    }
     const active = await repo.listActiveLessons(MAX_ACTIVE_LESSONS + 1);
     if (active.length >= MAX_ACTIVE_LESSONS) {
       return {
@@ -303,6 +311,8 @@ export async function runCopilotAutoApply(env: Env): Promise<{ applied: number }
 
   for (const item of pending) {
     if (item.needs_human_input === 1) continue;
+    // Las lecciones nunca se auto-aplican: pueden alterar el prompt del bot.
+    if (item.kind === "leccion") continue;
     const res = await applyImprovement(env, item.id, "copilot");
     if (res.ok) applied++;
   }

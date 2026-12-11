@@ -43,6 +43,28 @@ export interface CustomerImportValidationResult {
   errors: { row: number; message: string }[];
 }
 
+export interface CustomerContactResult {
+  customer: CustomerRow;
+  created: boolean;
+  /** false cuando el cliente existe pero la conversación no puede modificarlo. */
+  updated: boolean;
+}
+
+export interface CustomerDeletionReport {
+  found: boolean;
+  conversations: number;
+  messages: number;
+  orders: number;
+  leads: number;
+  reservations: number;
+}
+
+function chunkArray<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
 const CREATE_CUSTOMERS_SQL = `CREATE TABLE IF NOT EXISTS customers (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -246,13 +268,29 @@ export class CustomersRepo {
     ]);
   }
 
-  private async findExisting(input: { name?: string; phone?: string }): Promise<CustomerRow | null> {
-    if (input.phone) {
-      const byPhone = await this.findByPhone(input.phone);
-      if (byPhone) return byPhone;
-    }
-    if (input.name) return this.findByName(input.name);
-    return null;
+  private isOwnedByConversation(
+    customer: CustomerRow,
+    conversationId?: string | null,
+  ): boolean {
+    return Boolean(conversationId) && customer.conversation_id === conversationId;
+  }
+
+  /**
+   * Una conversación solo puede escribir sobre un cliente que ya le pertenece o
+   * que todavía no está vinculado a ninguna conversación. Nunca se actualiza por nombre.
+   */
+  private canWriteCustomer(customer: CustomerRow, conversationId?: string | null): boolean {
+    return !customer.conversation_id || this.isOwnedByConversation(customer, conversationId);
+  }
+
+  private async findByConversationId(
+    conversationId?: string | null,
+  ): Promise<CustomerRow | null> {
+    if (!conversationId) return null;
+    return this.db.first<CustomerRow>(
+      "SELECT * FROM customers WHERE conversation_id = ? ORDER BY updated_at DESC LIMIT 1",
+      [conversationId],
+    );
   }
 
   async create(input: CustomerInput): Promise<CustomerRow> {
@@ -268,7 +306,7 @@ export class CustomersRepo {
     if (phoneNormalized) {
       const existing = await this.findByPhone(phone);
       if (existing) {
-        throw new Error(`Ya existe un cliente con el teléfono ${existing.phone || phone}.`);
+        throw new Error("Ya existe un cliente con ese teléfono.");
       }
     }
 
@@ -331,7 +369,7 @@ export class CustomersRepo {
     if (phoneNormalized) {
       const duplicate = await this.findByPhone(phone);
       if (duplicate && duplicate.id !== id) {
-        throw new Error(`Ya existe un cliente con el teléfono ${duplicate.phone || phone}.`);
+        throw new Error("Ya existe un cliente con ese teléfono.");
       }
     }
 
@@ -360,31 +398,236 @@ export class CustomersRepo {
   }
 
   /**
+   * Elimina un cliente y borra/anonimiza sus datos personales en cascada.
+   * Los pedidos se conservan (productos, importes y fechas) por obligación contable/fiscal,
+   * pero se les quita nombre, teléfono, dirección y notas.
+   */
+  async deleteWithData(id: string): Promise<CustomerDeletionReport> {
+    await this.ensureTable();
+    const customer = await this.getById(id);
+    if (!customer) {
+      return {
+        found: false,
+        conversations: 0,
+        messages: 0,
+        orders: 0,
+        leads: 0,
+        reservations: 0,
+      };
+    }
+
+    const phoneNormalized =
+      customer.phone_normalized || normalizeCustomerPhone(customer.phone);
+    const conversationIds = new Set<string>();
+    if (customer.conversation_id) conversationIds.add(customer.conversation_id);
+
+    if (phoneNormalized) {
+      const variants = [phoneNormalized, `57${phoneNormalized}`];
+      const rows = await this.db.all<{ id: string }>(
+        `SELECT id FROM conversations
+         WHERE channel = 'whatsapp'
+           AND channel_user_id IN (${variants.map(() => "?").join(", ")})`,
+        variants,
+      );
+      for (const row of rows) conversationIds.add(row.id);
+    }
+
+    const orders = await this.db.all<{
+      id: string;
+      conversation_id: string | null;
+      customer_phone: string | null;
+    }>("SELECT id, conversation_id, customer_phone FROM orders");
+
+    const orderIds: string[] = [];
+    for (const order of orders) {
+      const matchesPhone =
+        Boolean(phoneNormalized) &&
+        normalizeCustomerPhone(order.customer_phone ?? "") === phoneNormalized;
+      if (order.conversation_id && conversationIds.has(order.conversation_id)) {
+        orderIds.push(order.id);
+      } else if (matchesPhone) {
+        orderIds.push(order.id);
+        if (order.conversation_id) conversationIds.add(order.conversation_id);
+      }
+    }
+
+    const leads = await this.db.all<{
+      id: string;
+      conversation_id: string | null;
+      phone: string | null;
+    }>("SELECT id, conversation_id, phone FROM leads");
+    const leadIds = leads
+      .filter((lead) => {
+        if (lead.conversation_id && conversationIds.has(lead.conversation_id)) return true;
+        return (
+          Boolean(phoneNormalized) &&
+          normalizeCustomerPhone(lead.phone ?? "") === phoneNormalized
+        );
+      })
+      .map((lead) => lead.id);
+
+    const reservations = await this.db.all<{
+      id: string;
+      conversation_id: string | null;
+      phone: string | null;
+    }>("SELECT id, conversation_id, phone FROM reservations");
+    const reservationIds = reservations
+      .filter((reservation) => {
+        if (reservation.conversation_id && conversationIds.has(reservation.conversation_id)) {
+          return true;
+        }
+        return (
+          Boolean(phoneNormalized) &&
+          normalizeCustomerPhone(reservation.phone ?? "") === phoneNormalized
+        );
+      })
+      .map((reservation) => reservation.id);
+
+    const convIds = [...conversationIds];
+    const CHUNK = 50;
+    let messages = 0;
+
+    for (const part of chunkArray(convIds, CHUNK)) {
+      const placeholders = part.map(() => "?").join(", ");
+      const deleted = await this.db.run(
+        `DELETE FROM messages WHERE conversation_id IN (${placeholders})`,
+        part,
+      );
+      messages += deleted.meta?.changes ?? 0;
+      await this.db.batch([
+        { sql: `DELETE FROM followup_sends WHERE conversation_id IN (${placeholders})`, params: part },
+        { sql: `DELETE FROM survey_sends WHERE conversation_id IN (${placeholders})`, params: part },
+        { sql: `DELETE FROM reengage_sends WHERE conversation_id IN (${placeholders})`, params: part },
+        { sql: `DELETE FROM keyword_hits WHERE conversation_id IN (${placeholders})`, params: part },
+        { sql: `DELETE FROM improvement_suggestions WHERE source_conversation_id IN (${placeholders})`, params: part },
+        { sql: `UPDATE tickets SET summary = NULL WHERE conversation_id IN (${placeholders})`, params: part },
+      ]);
+    }
+
+    for (const part of chunkArray(orderIds, CHUNK)) {
+      await this.db.batch(
+        part.map((orderId) => ({
+          sql: `UPDATE orders
+                SET customer_name = 'Cliente eliminado', customer_phone = NULL,
+                    address = NULL, notes = NULL
+                WHERE id = ?`,
+          params: [orderId],
+        })),
+      );
+    }
+
+    for (const part of chunkArray(leadIds, CHUNK)) {
+      await this.db.run(
+        `DELETE FROM leads WHERE id IN (${part.map(() => "?").join(", ")})`,
+        part,
+      );
+    }
+
+    for (const part of chunkArray(reservationIds, CHUNK)) {
+      await this.db.batch(
+        part.map((reservationId) => ({
+          sql: `UPDATE reservations
+                SET name = 'Cliente eliminado', phone = NULL, notes = NULL
+                WHERE id = ?`,
+          params: [reservationId],
+        })),
+      );
+    }
+
+    for (const convId of convIds) {
+      await this.db.run(
+        `UPDATE conversations
+         SET display_name = NULL, channel_user_id = ?, metadata = NULL,
+             no_followup = 1, paused_until = NULL, open_ticket_id = NULL
+         WHERE id = ?`,
+        [`anon:${convId}`, convId],
+      );
+    }
+
+    await this.db.run("DELETE FROM customers WHERE id = ?", [id]);
+
+    return {
+      found: true,
+      conversations: convIds.length,
+      messages,
+      orders: orderIds.length,
+      leads: leadIds.length,
+      reservations: reservationIds.length,
+    };
+  }
+
+  /**
    * Registra o actualiza un contacto sin compra (usado por el agente cuando el cliente
-   * comparte nombre, teléfono o dirección). Nunca duplica por teléfono o nombre.
+   * comparte nombre, teléfono o dirección).
+   *
+   * Reglas de seguridad:
+   * - Solo se busca por teléfono o por la conversación actual; nunca por nombre.
+   * - Una conversación no puede modificar un cliente vinculado a otra conversación.
+   * - Los datos existentes solo se sobrescriben si el cliente pertenece a la conversación;
+   *   si aún no está vinculado, solo se completan campos vacíos.
    */
   async registerContact(
     input: CustomerInput & { conversationId?: string | null },
-  ): Promise<{ customer: CustomerRow; created: boolean }> {
+  ): Promise<CustomerContactResult> {
     await this.ensureTable();
-    const existing = await this.findExisting({ name: input.name, phone: input.phone });
+    const conversationId = input.conversationId ?? null;
+    const name = String(input.name ?? "").trim();
+    const phone = String(input.phone ?? "").trim();
+    const phoneNormalized = normalizeCustomerPhone(phone);
+
+    const existing = phoneNormalized
+      ? await this.findByPhone(phone)
+      : await this.findByConversationId(conversationId);
 
     if (!existing) {
-      const customer = await this.create(input);
-      if (input.conversationId) {
+      const customer = await this.create({
+        name: name || phone || "Cliente",
+        phone,
+        address: input.address,
+        status: "nuevo",
+      });
+      if (conversationId) {
         await this.db.run("UPDATE customers SET conversation_id = ? WHERE id = ?", [
-          input.conversationId,
+          conversationId,
           customer.id,
         ]);
-        customer.conversation_id = input.conversationId;
+        customer.conversation_id = conversationId;
       }
-      return { customer, created: true };
+      return { customer, created: true, updated: false };
     }
 
-    const nextName = input.name?.trim() || existing.name;
-    const nextPhone = input.phone?.trim() || existing.phone;
-    const nextAddress = input.address?.trim() || existing.address;
-    const nextNotes = input.notes?.trim() || existing.notes;
+    if (!this.canWriteCustomer(existing, conversationId)) {
+      return { customer: existing, created: false, updated: false };
+    }
+
+    const owned = this.isOwnedByConversation(existing, conversationId);
+    const currentName = existing.name.trim();
+    const currentNameNorm = normalizeCustomerName(currentName);
+    const existingPhoneNorm = normalizeCustomerPhone(existing.phone ?? "") ?? "";
+    const isPlaceholderName =
+      !currentName ||
+      currentNameNorm === "cliente" ||
+      (existingPhoneNorm.length > 0 && currentName.replace(/\D/g, "") === existingPhoneNorm);
+
+    const nextName = name && (owned || isPlaceholderName) ? name : existing.name;
+    const nextPhone = phone || existing.phone;
+    const nextPhoneNormalized = normalizeCustomerPhone(nextPhone);
+    if (
+      nextPhoneNormalized &&
+      nextPhoneNormalized !== existing.phone_normalized
+    ) {
+      const duplicate = await this.findByPhone(nextPhone);
+      if (duplicate && duplicate.id !== existing.id) {
+        return { customer: existing, created: false, updated: false };
+      }
+    }
+
+    const trimmedAddress = String(input.address ?? "").trim();
+    const nextAddress =
+      trimmedAddress && (owned || !existing.address.trim()) ? trimmedAddress : existing.address;
+    const trimmedNotes = String(input.notes ?? "").trim();
+    const nextNotes =
+      trimmedNotes && (owned || !existing.notes.trim()) ? trimmedNotes : existing.notes;
 
     await this.db.run(
       `UPDATE customers
@@ -394,22 +637,29 @@ export class CustomersRepo {
       [
         nextName,
         nextPhone,
-        normalizeCustomerPhone(nextPhone),
+        nextPhoneNormalized,
         normalizeCustomerName(nextName),
         nextAddress,
         nextNotes,
-        input.conversationId ?? null,
+        conversationId,
         Date.now(),
         existing.id,
       ],
     );
 
-    return { customer: (await this.getById(existing.id)) ?? existing, created: false };
+    return {
+      customer: (await this.getById(existing.id)) ?? existing,
+      created: false,
+      updated: true,
+    };
   }
 
   /**
    * Registra una compra: crea el cliente si no existe o actualiza sus contadores.
    * Se llama automáticamente desde `crearPedido`.
+   *
+   * Nunca busca por nombre: solo por teléfono. Si el teléfono pertenece a un cliente
+   * vinculado a otra conversación, no se modifican sus datos (el pedido se guarda igual).
    */
   async recordPurchase(input: {
     name?: string | null;
@@ -417,15 +667,29 @@ export class CustomersRepo {
     address?: string | null;
     amount: number;
     conversationId?: string | null;
-  }): Promise<{ customer: CustomerRow; created: boolean } | null> {
+  }): Promise<CustomerContactResult | null> {
     const name = String(input.name ?? "").trim();
     const phone = String(input.phone ?? "").trim();
     if (!name && !phone) return null;
 
     await this.ensureTable();
-    const existing = await this.findExisting({ name, phone });
+    const phoneNormalized = normalizeCustomerPhone(phone);
+    let existing = phoneNormalized ? await this.findByPhone(phone) : null;
+    if (!existing) {
+      // Sin coincidencia por teléfono, se busca por la conversación actual (nunca por nombre)
+      // para no duplicar al mismo cliente cuando aún no ha compartido su número.
+      existing = await this.findByConversationId(input.conversationId ?? null);
+    }
     const now = Date.now();
     const amount = Math.max(0, Math.round(Number(input.amount) || 0));
+
+    if (existing && !this.canWriteCustomer(existing, input.conversationId)) {
+      return { customer: existing, created: false, updated: false };
+    }
+
+    const owned = Boolean(
+      existing && this.isOwnedByConversation(existing, input.conversationId),
+    );
 
     if (!existing) {
       const customer = await this.create({
@@ -440,7 +704,11 @@ export class CustomersRepo {
          WHERE id = ?`,
         [amount, now, input.conversationId ?? null, customer.id],
       );
-      return { customer: (await this.getById(customer.id)) ?? customer, created: true };
+      return {
+        customer: (await this.getById(customer.id)) ?? customer,
+        created: true,
+        updated: true,
+      };
     }
 
     const nextOrders = (existing.orders_count ?? 0) + 1;
@@ -451,9 +719,19 @@ export class CustomersRepo {
       !currentName ||
       currentNameNorm === "cliente" ||
       (existingPhoneNorm.length > 0 && currentName.replace(/\D/g, "") === existingPhoneNorm);
-    const nextName = name && isPlaceholderName ? name : existing.name;
-    const nextPhone = phone || existing.phone;
-    const nextAddress = input.address?.trim() || existing.address;
+    const nextName = name && (owned || isPlaceholderName) ? name : existing.name;
+    let nextPhone = existing.phone;
+    let nextPhoneNormalized = normalizeCustomerPhone(nextPhone);
+    if (!nextPhoneNormalized && phoneNormalized) {
+      const duplicate = await this.findByPhone(phone);
+      if (!duplicate || duplicate.id === existing.id) {
+        nextPhone = phone;
+        nextPhoneNormalized = phoneNormalized;
+      }
+    }
+    const trimmedAddress = String(input.address ?? "").trim();
+    const nextAddress =
+      trimmedAddress && (owned || !existing.address.trim()) ? trimmedAddress : existing.address;
 
     await this.db.run(
       `UPDATE customers
@@ -464,7 +742,7 @@ export class CustomersRepo {
       [
         nextName,
         nextPhone,
-        normalizeCustomerPhone(nextPhone),
+        nextPhoneNormalized,
         normalizeCustomerName(nextName),
         nextAddress,
         nextOrders >= 2 ? "antiguo" : existing.status,
@@ -477,7 +755,11 @@ export class CustomersRepo {
       ],
     );
 
-    return { customer: (await this.getById(existing.id)) ?? existing, created: false };
+    return {
+      customer: (await this.getById(existing.id)) ?? existing,
+      created: false,
+      updated: true,
+    };
   }
 
   async bulkImport(

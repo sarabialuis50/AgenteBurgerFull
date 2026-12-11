@@ -118,4 +118,71 @@ describe("Guardrails, opt-out, anti-spam, handoff y deduplicación", () => {
     expect(remaining).toHaveLength(1);
     expect(remaining[0].content).toBe("Mensaje reciente");
   });
+
+  it("cron diario borra conversaciones > 12 meses y anonimiza PII de pedidos > 2 años", async () => {
+    const db = new Db(ctx.db);
+    const convs = new ConversationsRepo(db);
+    const now = Date.now();
+    const fourteenMonthsAgo = now - 400 * 24 * 3600_000;
+    const threeYearsAgo = now - 3 * 365 * 24 * 3600_000;
+
+    const oldConv = await convs.getOrCreate("web", "sess_retention_old");
+    const recentConv = await convs.getOrCreate("web", "sess_retention_recent");
+    await db.run("UPDATE conversations SET last_message_at = ? WHERE id = ?", [
+      fourteenMonthsAgo,
+      oldConv.id,
+    ]);
+    await new MessagesRepo(db).append({
+      conversationId: oldConv.id,
+      role: "user",
+      content: "Dato personal antiguo",
+      createdAt: fourteenMonthsAgo,
+    });
+
+    const oldOrderId = crypto.randomUUID();
+    const recentOrderId = crypto.randomUUID();
+    await db.run(
+      `INSERT INTO orders
+       (id, conversation_id, customer_name, customer_phone, items_json, total, delivery_type,
+        kitchen_station, source, address, notes, status, created_at)
+       VALUES (?, ?, ?, ?, '[]', 18000, 'domicilio', 'cocina_oculta', 'bot', ?, ?, 'entregado', ?)`,
+      [oldOrderId, oldConv.id, "Cliente Antiguo", "3001112222", "Calle Vieja", "Nota vieja", threeYearsAgo],
+    );
+    await db.run(
+      `INSERT INTO orders
+       (id, conversation_id, customer_name, customer_phone, items_json, total, delivery_type,
+        kitchen_station, source, address, notes, status, created_at)
+       VALUES (?, ?, ?, ?, '[]', 22000, 'domicilio', 'cocina_oculta', 'bot', ?, ?, 'entregado', ?)`,
+      [recentOrderId, recentConv.id, "Cliente Reciente", "3003334444", "Calle Nueva", "Nota nueva", now - 1000],
+    );
+
+    const report = await runDailyCron(ctx.env as any, now);
+    expect(report.purgedConversations).toBe(1);
+    expect(report.anonymizedOrders).toBe(1);
+
+    expect(await convs.getById(oldConv.id)).toBeNull();
+    expect(await db.all("SELECT id FROM messages WHERE conversation_id = ?", [oldConv.id])).toHaveLength(0);
+    expect(await convs.getById(recentConv.id)).not.toBeNull();
+
+    const oldOrder = await db.first<{
+      customer_name: string | null;
+      customer_phone: string | null;
+      address: string | null;
+      notes: string | null;
+      total: number;
+    }>("SELECT customer_name, customer_phone, address, notes, total FROM orders WHERE id = ?", [
+      oldOrderId,
+    ]);
+    expect(oldOrder?.customer_name).toBe("Cliente eliminado");
+    expect(oldOrder?.customer_phone).toBeNull();
+    expect(oldOrder?.address).toBeNull();
+    expect(oldOrder?.notes).toBeNull();
+    expect(oldOrder?.total).toBe(18000);
+
+    const recentOrder = await db.first<{ customer_name: string | null }>(
+      "SELECT customer_name FROM orders WHERE id = ?",
+      [recentOrderId],
+    );
+    expect(recentOrder?.customer_name).toBe("Cliente Reciente");
+  });
 });

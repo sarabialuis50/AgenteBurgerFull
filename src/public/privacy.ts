@@ -58,10 +58,10 @@ export function renderPrivacyPage(cfg: RestaurantConfig): string {
   <p>Nuestro asistente automatizado utiliza proveedores de modelos de lenguaje para interpretar tu mensaje y consultar en tiempo real la disponibilidad del menú, horarios y reservas. No utilizamos tus conversaciones para entrenar modelos propios ni vendemos tu información a terceros.</p>
 
   <h2>4. Conservación de datos</h2>
-  <p>Conservamos el historial de mensajes por un máximo de 12 meses, tras los cuales se elimina automáticamente mediante purga programada.</p>
+  <p>Conservamos el historial de conversaciones y mensajes por un máximo de 12 meses, tras los cuales se eliminan automáticamente mediante purga programada. Los pedidos se conservan por obligaciones contables y fiscales, pero a los 2 años se anonimizan el nombre, teléfono, dirección y notas; los productos, importes y fechas se mantienen sin datos personales.</p>
 
   <h2>5. Opt-out y eliminación de datos</h2>
-  <p>Puedes detener los mensajes automáticos en cualquier momento escribiendo <strong>"No, gracias"</strong> o <strong>"Ya no"</strong>. Para solicitar el acceso, rectificación o eliminación completa de tus datos, escribe a <a href="mailto:${email}">${email}</a> indicando tu número o usuario del canal.</p>
+  <p>Puedes detener los mensajes automáticos en cualquier momento escribiendo <strong>"No, gracias"</strong> o <strong>"Ya no"</strong>. Para solicitar el acceso, rectificación o eliminación completa de tus datos, escribe a <a href="mailto:${email}">${email}</a> indicando tu número o usuario del canal. Al eliminar un cliente se borran sus mensajes, leads y reservas, y se anonimizan sus datos en pedidos y conversaciones, conservando únicamente los importes y productos exigidos por la ley.</p>
 </body>
 </html>`;
 }

@@ -25,6 +25,9 @@ Asistente omnicanal para restaurantes sobre **Cloudflare Workers** (Hono, D1, Du
   - Opt-out (`"No, gracias"`, `"ya no"`): marca `no_followup = 1` sin pausar la conversación.
   - Anti-spam (3 idénticos en últimos 5 → cooldown 1 h) y tope diario (50 turnos → descanso 12 h).
   - Página pública de privacidad (`/privacidad`) sin login.
+  - **Clientes**: el agente solo puede crear o actualizar al cliente de su propia conversación (por teléfono normalizado + `conversation_id`); nunca busca ni sobrescribe por nombre. El estado nuevo/antiguo lo controla el panel, no el modelo.
+  - **Borrado en cascada**: eliminar un cliente desde el panel borra sus mensajes/leads/reservas y anonimiza nombre, teléfono, dirección y notas en pedidos y conversaciones, conservando importes y productos por obligación contable.
+  - **Retención**: conversaciones y mensajes se eliminan a los 12 meses; los pedidos se conservan, pero su PII se anonimiza a los 2 años. Las lecciones del bot siempre requieren aprobación humana, incluso en modo copiloto.
 - **Panel `/admin`** (HTTP Basic Auth usuario `admin` + `DASHBOARD_PASSWORD`):
   - Resumen, Conversaciones (responder como humano, pausar/devolver al bot, etiquetas), Menú, Reservas, Pedidos, **Clientes** (base de clientes con indicadores, alta manual, importación/exportación Excel y registro automático al comprar), Conocimiento, Ajustes, Métricas y Costos.
 
