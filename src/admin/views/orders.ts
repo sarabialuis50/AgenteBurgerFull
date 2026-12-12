@@ -133,8 +133,8 @@ export function renderOrdersView(
     {
       id: "all",
       label: "Todos",
-      activeCls: "bg-stone-700 border-stone-500 text-white font-semibold shadow-sm",
-      idleCls: "bg-stone-900 border-stone-800 text-stone-300 hover:border-stone-700",
+      activeCls: "bg-amber-400 border-amber-300 text-stone-950 font-bold shadow-sm",
+      idleCls: "bg-amber-400/10 border-amber-400/30 text-amber-200 hover:bg-amber-400/20",
     },
     {
       id: "cocina_oculta",
