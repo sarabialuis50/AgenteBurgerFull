@@ -109,6 +109,25 @@ export function renderSettingsView(
         </div>
       </div>
 
+      <div class="bg-stone-900 border border-stone-800 rounded-xl p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="md:col-span-2">
+          <h2 class="text-base font-semibold">Menú digital y app de pedidos</h2>
+          <p class="text-xs text-stone-400 mt-0.5">Enlace externo que el agente puede ofrecer al cliente. Si lo dejas vacío, el agente solo toma pedidos con el menú del restaurante.</p>
+        </div>
+        <div>
+          <label class="text-xs text-stone-400">Enlace (URL)</label>
+          <input name="digital_menu_url" type="url" value="${escapeHtml(cfg.digitalMenuUrl)}" placeholder="https://tu-app.com/menu" class="w-full mt-1 bg-stone-950 border border-stone-700 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="text-xs text-stone-400">Etiqueta</label>
+          <input name="digital_menu_label" value="${escapeHtml(cfg.digitalMenuLabel)}" placeholder="Menú digital" class="w-full mt-1 bg-stone-950 border border-stone-700 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <label class="md:col-span-2 flex items-start gap-2 text-xs text-stone-300 cursor-pointer">
+          <input type="checkbox" name="digital_menu_offer" value="1" ${cfg.offerDigitalMenu ? "checked" : ""} class="mt-0.5 w-4 h-4 rounded accent-orange-500" />
+          <span>Ofrecer el menú digital al iniciar una conversación nueva (el cliente elige entre pedir por aquí o recibir el enlace).</span>
+        </label>
+      </div>
+
       <div class="bg-stone-900 border border-stone-800 rounded-xl p-5 space-y-3">
         <div class="flex items-center justify-between">
           <h2 class="text-base font-semibold">Horarios de atención y cupo</h2>

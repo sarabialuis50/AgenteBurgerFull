@@ -52,6 +52,20 @@ export function buildRestaurantSystemPrompt(
       ]
     : ["- La toma automática de pedidos está desactivada; orienta sobre el menú sin registrar pedidos en el sistema."];
 
+  const digitalMenuRules = cfg.digitalMenuUrl
+    ? [
+        `- Menú digital externo (${cfg.digitalMenuLabel}): ${cfg.digitalMenuUrl}`,
+        "- Cuando el cliente pida ver el menú, el catálogo completo o pregunte cómo pedir, ofrécele DOS opciones: que le tomes el pedido por aquí con el menú del restaurante (`consultarMenu` + `crearPedido`) o enviarle el menú digital de la app.",
+        `- Si el cliente elige el menú digital, envía exactamente este enlace, sin modificarlo: ${cfg.digitalMenuUrl}. No crees un pedido para la app externa ni inventes productos de ella.`,
+        "- No inventes enlaces: el único enlace de menú externo es el indicado arriba.",
+        ...(cfg.offerDigitalMenu
+          ? [
+              "- Al iniciar una conversación nueva, después del saludo, preséntate brevemente y pregunta si desea que le tomes el pedido por aquí o que le envíes el menú digital.",
+            ]
+          : []),
+      ]
+    : [];
+
   const paymentRules = sp.payments
     ? [
         "- Para medios de pago (Efectivo, Nequi, Daviplata, Bre-B, cuentas de ahorro, Bold), llama SIEMPRE a `consultarMediosPago` (nunca inventes números de cuenta). Después de crear el pedido, si el medio de pago NO es Efectivo, comparte el número/cuenta exacto devuelto y el enlace `tarjetaUrl` para que pueda copiar el número o escanear el QR.",
@@ -95,6 +109,7 @@ export function buildRestaurantSystemPrompt(
     "- Para responder horarios, si está abierto/cerrado, dirección o teléfono, usa `consultarHorario`.",
     ...reservationRules,
     ...orderRules,
+    ...digitalMenuRules,
     ...paymentRules,
     ...customerRules,
     ...reviewRules,

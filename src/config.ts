@@ -52,6 +52,11 @@ export interface RestaurantConfig {
   deliveryNotes: string;
   /** Costo de domicilio en la moneda del restaurante (0 = sin costo). */
   deliveryFee: number;
+  /** Enlace del menú digital / app de pedidos externa (vacío = no configurado). */
+  digitalMenuUrl: string;
+  digitalMenuLabel: string;
+  /** Ofrecer el menú digital al iniciar una conversación nueva. */
+  offerDigitalMenu: boolean;
   llmProvider: string;
   llmModel: string;
   llmApiKey: string;
@@ -159,6 +164,9 @@ export async function loadRestaurantConfig(env: Env): Promise<RestaurantConfig> 
       raw[SETTING_KEYS.DELIVERY_NOTES]?.trim() ||
       "Cobertura urbana estándar; tiempo estimado 35-50 min.",
     deliveryFee: clampInt(raw[SETTING_KEYS.DELIVERY_FEE], 0, 0, 1000000),
+    digitalMenuUrl: raw[SETTING_KEYS.DIGITAL_MENU_URL]?.trim() || "",
+    digitalMenuLabel: raw[SETTING_KEYS.DIGITAL_MENU_LABEL]?.trim() || "Menú digital",
+    offerDigitalMenu: raw[SETTING_KEYS.DIGITAL_MENU_OFFER] !== "0",
     llmProvider: raw[SETTING_KEYS.LLM_PROVIDER]?.trim() || env.LLM_PROVIDER || "openai",
     llmModel: raw[SETTING_KEYS.LLM_MODEL]?.trim() || env.OPENAI_MODEL || "",
     llmApiKey: raw[SETTING_KEYS.LLM_API_KEY]?.trim() || "",

@@ -1155,6 +1155,12 @@ adminApp.post("/settings", async (c) => {
     [SETTING_KEYS.DELIVERY_FEE]: String(
       Math.max(0, Math.min(1000000, Number.parseInt(String(body.delivery_fee ?? "0"), 10) || 0)),
     ),
+    [SETTING_KEYS.DIGITAL_MENU_URL]: (() => {
+      const rawUrl = String(body.digital_menu_url ?? "").trim();
+      return /^https?:\/\//i.test(rawUrl) ? rawUrl.slice(0, 500) : "";
+    })(),
+    [SETTING_KEYS.DIGITAL_MENU_LABEL]: String(body.digital_menu_label ?? "Menú digital").trim().slice(0, 60) || "Menú digital",
+    [SETTING_KEYS.DIGITAL_MENU_OFFER]: body.digital_menu_offer === "1" ? "1" : "0",
     [SETTING_KEYS.MAX_PARTY_PER_SLOT]: String(body.max_party_per_slot ?? "25").trim(),
     [SETTING_KEYS.SCHEDULE_JSON]: JSON.stringify(schedule),
     [SETTING_KEYS.LLM_PROVIDER]: inferredProvider,
