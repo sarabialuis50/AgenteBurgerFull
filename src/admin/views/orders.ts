@@ -139,7 +139,7 @@ export function renderOrdersView(
       id: "cocina_oculta",
       label: "Domicilios",
       activeCls: "bg-amber-400 border-amber-300 text-stone-950 font-bold shadow-sm",
-      idleCls: "bg-orange-500/10 border-orange-500/30 text-orange-200 hover:bg-orange-500/20",
+      idleCls: "bg-amber-400/10 border-amber-400/40 text-amber-200 hover:bg-amber-400/20",
     },
     {
       id: "cocina_local",

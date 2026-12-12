@@ -126,7 +126,7 @@ export function renderAiAnalyticsView(
       id: "cocina_oculta",
       label: "Domicilios",
       activeCls: "bg-amber-400 border-amber-300 text-stone-950 font-bold shadow",
-      idleCls: "bg-orange-500/10 border-orange-500/30 text-orange-200 hover:bg-orange-500/20",
+      idleCls: "bg-amber-400/10 border-amber-400/40 text-amber-200 hover:bg-amber-400/20",
     },
     {
       id: "cocina_local",
@@ -149,7 +149,7 @@ export function renderAiAnalyticsView(
       const cls = isActive
         ? "bg-orange-500 text-stone-950 font-bold shadow"
         : "text-stone-400 hover:text-stone-100 hover:bg-stone-800";
-      return `<a href="/admin/ai-analytics?period=${p.id}&kitchen=${data.kitchenFilter}&tab=${activeTab}" data-period-link="${p.id}" class="px-3 py-1.5 rounded-lg text-[11px] uppercase tracking-wider transition whitespace-nowrap ${cls}">${p.label}</a>`;
+      return `<a href="/admin/ai-analytics?period=${p.id}&kitchen=${data.kitchenFilter}&tab=${activeTab}" data-period-link="${p.id}" class="flex-1 text-center px-3 py-1.5 rounded-lg text-[11px] uppercase tracking-wider transition whitespace-nowrap ${cls}">${p.label}</a>`;
     })
     .join("");
 
@@ -157,7 +157,7 @@ export function renderAiAnalyticsView(
     .map((k) => {
       const isActive = data.kitchenFilter === k.id;
       const cls = isActive ? k.activeCls : k.idleCls;
-      return `<a href="/admin/ai-analytics?period=${data.period}&kitchen=${k.id}&tab=${activeTab}" data-kitchen-link="${k.id}" class="px-3 py-1.5 rounded-lg border text-[11px] uppercase tracking-wider transition whitespace-nowrap ${cls}">${k.label}</a>`;
+      return `<a href="/admin/ai-analytics?period=${data.period}&kitchen=${k.id}&tab=${activeTab}" data-kitchen-link="${k.id}" class="flex-1 text-center px-3 py-1.5 rounded-lg border text-[11px] uppercase tracking-wider transition whitespace-nowrap ${cls}">${k.label}</a>`;
     })
     .join("");
 
@@ -420,12 +420,12 @@ export function renderAiAnalyticsView(
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-stone-800/80">
-          <div class="flex flex-wrap items-center gap-2.5">
-            <div class="inline-flex bg-stone-950 p-1 rounded-xl border border-stone-800" aria-label="Filtro por modalidad">
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-stone-800/80">
+          <div class="flex flex-1 flex-wrap items-center gap-3 min-w-0">
+            <div class="flex flex-1 min-w-[240px] gap-1 bg-stone-950 p-1 rounded-xl border border-stone-800" aria-label="Filtro por modalidad">
               ${kitchenButtonsHtml}
             </div>
-            <div class="inline-flex bg-stone-950 p-1 rounded-xl border border-stone-800" aria-label="Filtro por período">
+            <div class="flex flex-1 min-w-[260px] gap-1 bg-stone-950 p-1 rounded-xl border border-stone-800" aria-label="Filtro por período">
               ${periodButtonsHtml}
             </div>
           </div>
