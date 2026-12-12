@@ -478,12 +478,12 @@ export async function computeAiAnalytics(
       level: c.totalSpent >= 150000 || c.ordersCount >= 5 ? "Oro" : c.totalSpent >= 60000 || c.ordersCount >= 2 ? "Plata" : "Bronce",
     }));
 
-  // Service channels (Dual: Domicilio · Oculta, En Mesa · Local, Para Recoger · Local)
+  // Service channels (Domicilio, En Mesa, Para Recoger)
   const totalService = ventasDomicilio + ventasMesa + ventasRecoger;
   const serviceChannels: ServiceChannelStat[] = [
     {
       key: "domicilio",
-      name: "Domicilio · Oculta",
+      name: "Domicilio",
       orders: countDomicilio,
       amount: ventasDomicilio,
       percent: totalService > 0 ? Math.round((ventasDomicilio / totalService) * 100) : 0,
@@ -491,7 +491,7 @@ export async function computeAiAnalytics(
     },
     {
       key: "mesa",
-      name: "En Mesa · Local",
+      name: "En Mesa",
       orders: countMesa,
       amount: ventasMesa,
       percent: totalService > 0 ? Math.round((ventasMesa / totalService) * 100) : 0,
@@ -499,7 +499,7 @@ export async function computeAiAnalytics(
     },
     {
       key: "recoger",
-      name: "Para Recoger · Local",
+      name: "Para Recoger",
       orders: countRecoger,
       amount: ventasRecoger,
       percent: totalService > 0 ? Math.round((ventasRecoger / totalService) * 100) : 0,
@@ -563,7 +563,7 @@ export async function computeAiAnalytics(
       };
     });
 
-  // 7-day trend (with Cocina Oculta vs Cocina Local series)
+  // 7-day trend (Domicilios vs Local series)
   const trendBuckets = new Map<string, DailyTrendPoint>();
   for (let i = 6; i >= 0; i--) {
     const dayDate = new Date(now - i * 24 * 3600_000);
@@ -714,10 +714,10 @@ export function buildDeterministicConsultantReply(question: string, data: AiAnal
   const { kpis } = data;
   const scopeLabel =
     data.kitchenFilter === "cocina_oculta"
-      ? "Cocina Oculta"
+      ? "Domicilios"
       : data.kitchenFilter === "cocina_local"
-        ? "Cocina Local"
-        : "Consolidado Dual (Cocina Oculta + Local)";
+        ? "Local"
+        : "Consolidado (Domicilios + Local)";
 
   if (lower.includes("qr")) {
     const pctQr =
@@ -740,7 +740,7 @@ export function buildDeterministicConsultantReply(question: string, data: AiAnal
     lower.includes("caja") ||
     lower.includes("arqueo")
   ) {
-    return `💰 **Comparativo Cocina Oculta vs Local Físico (${scopeLabel}):**\n\n• **Cocina Oculta (Domicilios):** ${fmt(kpis.ventasOculta)} (${kpis.pedidosOculta} pedido(s) · ${kpis.activosOculta} activos)\n• **Cocina Local (En Mesa + Recoger):** ${fmt(kpis.ventasLocal)} (${kpis.pedidosLocal} pedido(s) · ${kpis.activosLocal} activos)\n  - En Mesa: ${fmt(kpis.ventasMesa)} (${kpis.countMesa}) · Para Recoger: ${fmt(kpis.ventasRecoger)} (${kpis.countRecoger})\n  - De los cuales por **QR en Mesa**: ${kpis.pedidosQrMesa} pedido(s) (${fmt(kpis.ventasQrMesa)})\n• **Cancelados:** ${kpis.canceladosCount} (${fmt(kpis.canceladosTotal)})\n• **Ingreso Neto:** ${fmt(kpis.ingresosNetos)}\n\n💡 **Tip Contable:** Exporta el Libro Diario desde *Contabilidad y Caja* filtrando por sede (\`Cocina Oculta\` o \`Local\`) para cuadrar cada caja por separado.`;
+    return `💰 **Comparativo Domicilios vs Local (${scopeLabel}):**\n\n• **Domicilios:** ${fmt(kpis.ventasOculta)} (${kpis.pedidosOculta} pedido(s) · ${kpis.activosOculta} activos)\n• **Local (En Mesa + Recoger):** ${fmt(kpis.ventasLocal)} (${kpis.pedidosLocal} pedido(s) · ${kpis.activosLocal} activos)\n  - En Mesa: ${fmt(kpis.ventasMesa)} (${kpis.countMesa}) · Para Recoger: ${fmt(kpis.ventasRecoger)} (${kpis.countRecoger})\n  - De los cuales por **QR en Mesa**: ${kpis.pedidosQrMesa} pedido(s) (${fmt(kpis.ventasQrMesa)})\n• **Cancelados:** ${kpis.canceladosCount} (${fmt(kpis.canceladosTotal)})\n• **Ingreso Neto:** ${fmt(kpis.ingresosNetos)}\n\n💡 **Tip Contable:** Exporta el Libro Diario desde *Contabilidad y Caja* filtrando por modalidad (\`Domicilios\` o \`Local\`) para cuadrar cada caja por separado.`;
   }
 
   if (
@@ -755,7 +755,7 @@ export function buildDeterministicConsultantReply(question: string, data: AiAnal
       (c) =>
         `• **${c.label}:** ${c.channel === "qr_mesa" ? `${c.orders} pedido(s) QR` : `${c.conversations} chat(s), ${c.orders} pedido(s)`} · ${fmt(c.revenue)} (${c.percentRevenue}%)`,
     );
-    return `💬 **Rendimiento por Canal de Origen (${scopeLabel}):**\n\n${lines.join("\n")}\n\n💡 **Recomendación:** Impulsa combos de domicilio en WhatsApp/Instagram para Cocina Oculta y promueve la carta QR en las mesas del local.`;
+    return `💬 **Rendimiento por Canal de Origen (${scopeLabel}):**\n\n${lines.join("\n")}\n\n💡 **Recomendación:** Impulsa combos de domicilio en WhatsApp/Instagram para Domicilios y promueve los pedidos locales en el local.`;
   }
 
   if (
@@ -788,7 +788,7 @@ export function buildDeterministicConsultantReply(question: string, data: AiAnal
     return `🤖 **Eficiencia y Costo del Agente IA:**\n\n• **Respuestas generadas por el bot:** ${kpis.mensajesBotPeriodo}\n• **Costo estimado LLM en período:** $${kpis.costoIaUsd.toFixed(4)} USD\n• **Ingresos consolidados en período:** ${fmt(kpis.ingresosNetos)}\n\n💡 El sistema atiende 24/7 redes sociales y además recibe comandas directas por QR en mesas sin costo extra de tokens.`;
   }
 
-  return `📊 **Balance Gerencial · ${scopeLabel} (${data.restaurantName}):**\n\n• **Ingresos Netos:** ${fmt(kpis.ingresosNetos)} (Hoy: ${fmt(kpis.ventasHoy)})\n• **Cocina Oculta (Domicilios):** ${fmt(kpis.ventasOculta)} (${kpis.pedidosOculta} ped. · ${kpis.activosOculta} activos)\n• **Cocina Local (Mesas & Recoger):** ${fmt(kpis.ventasLocal)} (${kpis.pedidosLocal} ped. · ${kpis.activosLocal} activos)\n• **Pedidos QR en Mesas:** ${kpis.pedidosQrMesa} (${fmt(kpis.ventasQrMesa)})\n• **Mesas & Reservas:** ${kpis.mesasOcupadas}/${kpis.mesasTotales} ocupadas · ${kpis.reservasPeriodo} reserva(s)\n• **Ticket Promedio:** ${fmt(kpis.ticketPromedio)} · **Conversión Bot:** ${kpis.tasaConversion}%\n• **Costo LLM estimado:** $${kpis.costoIaUsd.toFixed(4)} USD\n\n¿Sobre qué sede o indicador deseas profundizar (Cocina Oculta vs Local, QR en mesas, canales sociales o rentabilidad)?`;
+  return `📊 **Balance Gerencial · ${scopeLabel} (${data.restaurantName}):**\n\n• **Ingresos Netos:** ${fmt(kpis.ingresosNetos)} (Hoy: ${fmt(kpis.ventasHoy)})\n• **Domicilios:** ${fmt(kpis.ventasOculta)} (${kpis.pedidosOculta} ped. · ${kpis.activosOculta} activos)\n• **Local (Mesas & Recoger):** ${fmt(kpis.ventasLocal)} (${kpis.pedidosLocal} ped. · ${kpis.activosLocal} activos)\n• **Pedidos QR en Mesas:** ${kpis.pedidosQrMesa} (${fmt(kpis.ventasQrMesa)})\n• **Mesas & Reservas:** ${kpis.mesasOcupadas}/${kpis.mesasTotales} ocupadas · ${kpis.reservasPeriodo} reserva(s)\n• **Ticket Promedio:** ${fmt(kpis.ticketPromedio)} · **Conversión Bot:** ${kpis.tasaConversion}%\n• **Costo LLM estimado:** $${kpis.costoIaUsd.toFixed(4)} USD\n\n¿Sobre qué modalidad o indicador deseas profundizar (Domicilios vs Local, QR en mesas, canales sociales o rentabilidad)?`;
 }
 
 function buildAnalyticsSnapshot(data: AiAnalyticsData) {
@@ -796,7 +796,7 @@ function buildAnalyticsSnapshot(data: AiAnalyticsData) {
   return {
     restaurante: data.restaurantName,
     modelo_operativo:
-      "Opción B Dual: Cocina Oculta (Domicilios) + Local Físico (QR en Mesas, Mesero y Para Recoger) con pantallas KDS separadas",
+      "Pedidos a domicilio y locales (recoger o en mesa) con seguimiento de estados desde el panel",
     filtro_sede_activo: data.kitchenFilter,
     moneda: data.currency,
     periodo: data.period,
@@ -861,8 +861,8 @@ export function buildDefaultRecommendations(data: AiAnalyticsData): AiInsightRec
       tone: "blue",
     },
     {
-      title: "Balance Cocina Oculta & Local",
-      detail: `Cocina Oculta suma ${fmt(data.kpis.ventasOculta)} (${data.kpis.pedidosOculta} ped.) y Local suma ${fmt(data.kpis.ventasLocal)} (${data.kpis.pedidosLocal} ped. · ${data.kpis.pedidosQrMesa} por QR).`,
+      title: "Balance Domicilios & Local",
+      detail: `Domicilios suma ${fmt(data.kpis.ventasOculta)} (${data.kpis.pedidosOculta} ped.) y Local suma ${fmt(data.kpis.ventasLocal)} (${data.kpis.pedidosLocal} ped. · ${data.kpis.pedidosQrMesa} por QR).`,
       tone: "amber",
     },
     {
@@ -907,9 +907,9 @@ export async function askAiConsultant(opts: {
   }
 
   const snapshot = buildAnalyticsSnapshot(data);
-  const systemPrompt = `Eres el Consultor IA & Auditor BI (impulsado por DeepSeek) de ${data.restaurantName}, operado en modo dual:
-- Cocina Oculta (/cocina/oculta): prepara pedidos a domicilio captados por WhatsApp, Instagram, Messenger, Telegram y Web.
-- Local Físico (/cocina/local): prepara pedidos en mesa (vía QR en mesa o bot) y para recoger, y administra mesas y reservas.
+  const systemPrompt = `Eres el Consultor IA & Auditor BI (impulsado por DeepSeek) de ${data.restaurantName}, con dos modalidades de venta:
+- Domicilios: pedidos a domicilio captados por WhatsApp, Instagram, Messenger, Telegram y Web.
+- Local: pedidos para recoger (y en mesa cuando el plan lo incluye), además de mesas y reservas cuando estén habilitadas.
 Responde en español de forma clara, ejecutiva, accionable y concisa (máximo 180 palabras), usando viñetas cuando ayude.
 Basate EXCLUSIVAMENTE en los datos reales del restaurante proporcionados abajo.
 
@@ -976,7 +976,7 @@ export async function generateDeepSeekInsights(opts: {
 
   const fallbackRecs = buildDefaultRecommendations(data);
   const fallbackReply = buildDeterministicConsultantReply(
-    "Hazme un balance contable y diagnóstico gerencial comparando Cocina Oculta y el Local Físico.",
+    "Hazme un balance contable y diagnóstico gerencial comparando Domicilios y el Local.",
     data,
   );
 
@@ -995,7 +995,7 @@ export async function generateDeepSeekInsights(opts: {
 {
   "recommendations": [
     { "title": "Título corto 1", "detail": "Acción concreta basada en cifras reales (máx 140 caracteres)", "tone": "blue" },
-    { "title": "Título corto 2", "detail": "Acción concreta sobre Cocina Oculta vs Local (máx 140 caracteres)", "tone": "amber" },
+    { "title": "Título corto 2", "detail": "Acción concreta sobre Domicilios vs Local (máx 140 caracteres)", "tone": "amber" },
     { "title": "Título corto 3", "detail": "Acción concreta sobre QR en mesas o menú (máx 140 caracteres)", "tone": "purple" }
   ],
   "summaryReply": "Diagnóstico ejecutivo en español (máx 140 palabras) con cifras reales del snapshot."

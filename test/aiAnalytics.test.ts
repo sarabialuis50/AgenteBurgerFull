@@ -37,12 +37,12 @@ describe("Análisis IA · Centro Contable & Gerencial BI (Opción B Dual)", () =
     const html = await res.text();
     expect(html).toContain("Análisis IA");
     expect(html).toContain("Analítica unificada de todo el negocio");
-    expect(html).toContain("(+) Cocina Oculta (Domicilios)");
-    expect(html).toContain("(+) Local Físico (Mesas &amp; Recoger)");
+    expect(html).toContain("(+) Domicilios");
+    expect(html).toContain("(+) Local (Mesas &amp; Recoger)");
     expect(html).toContain("(=) Ingreso Neto Consolidado");
     expect(html).toContain("Pedidos QR en Mesas");
-    expect(html).toContain("Cocina Oculta");
-    expect(html).toContain("Cocina Local");
+    expect(html).toContain("Balance Domicilios");
+    expect(html).toContain("Domicilios vs Local");
     expect(html).toContain("DeepSeek · deepseek-chat");
     expect(html).toContain("animate-ping");
     expect(html).not.toContain("Auditoría en Vivo");
@@ -156,7 +156,7 @@ describe("Análisis IA · Centro Contable & Gerencial BI (Opción B Dual)", () =
     expect(localOnly.kpis.pedidosQrMesa).toBe(1);
   });
 
-  it("responde consultas sobre Cocina Oculta vs Local y QR en mesas en POST /admin/ai-analytics/chat", async () => {
+  it("responde consultas sobre Domicilios vs Local y QR en mesas en POST /admin/ai-analytics/chat", async () => {
     const headers = authHeaders(ctx.env.DASHBOARD_PASSWORD);
 
     const resCompare = await app.fetch(
@@ -174,8 +174,8 @@ describe("Análisis IA · Centro Contable & Gerencial BI (Opción B Dual)", () =
     );
     expect(resCompare.status).toBe(200);
     const jsonCompare = (await resCompare.json()) as { reply: string };
-    expect(jsonCompare.reply).toContain("Cocina Oculta");
-    expect(jsonCompare.reply).toContain("Cocina Local");
+    expect(jsonCompare.reply).toContain("Domicilios");
+    expect(jsonCompare.reply).toContain("Local");
 
     const resQr = await app.fetch(
       new Request("http://localhost/admin/ai-analytics/chat", {
@@ -234,7 +234,7 @@ describe("Análisis IA · Centro Contable & Gerencial BI (Opción B Dual)", () =
     expect(insightsJson.provider).toBe("deepseek");
     expect(insightsJson.model).toBe("deepseek-chat");
     expect(insightsJson.recommendations).toHaveLength(3);
-    expect(insightsJson.summaryReply).toContain("Cocina Oculta");
+    expect(insightsJson.summaryReply).toContain("Domicilios");
 
     // Configuración dedicada de DeepSeek en /admin/settings
     const getSettings = await app.fetch(

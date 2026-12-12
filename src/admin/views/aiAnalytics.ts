@@ -112,7 +112,7 @@ export function renderAiAnalyticsView(
 
   const kitchens: { id: BiKitchenFilter; label: string }[] = [
     { id: "all", label: "Todas" },
-    { id: "cocina_oculta", label: "Cocina Oculta" },
+    { id: "cocina_oculta", label: "Domicilios" },
     { id: "cocina_local", label: "Local" },
   ];
 
@@ -225,7 +225,7 @@ export function renderAiAnalyticsView(
               const stationTag =
                 o.kitchenStation === "cocina_local"
                   ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[9px] font-bold">Local${o.tableName ? ` · ${escapeHtml(o.tableName)}` : ""}</span>`
-                  : `<span class="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 text-[9px] font-bold">Oculta</span>`;
+                  : `<span class="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 text-[9px] font-bold">Domicilio</span>`;
               const qrTag =
                 o.source === "qr_mesa"
                   ? `<span class="px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 text-[9px] font-bold">QR</span>`
@@ -319,7 +319,7 @@ export function renderAiAnalyticsView(
         </div>`
       : `<div class="mt-4 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2.5">
           <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
-          <span class="text-xs text-emerald-300">Todo el menú se encuentra disponible para venta en redes y QR en mesas.</span>
+          <span class="text-xs text-emerald-300">Todo el menú se encuentra disponible para venta en redes y canales digitales.</span>
         </div>`;
 
   // Alerts banner at bottom (only if there are real alerts)
@@ -349,7 +349,7 @@ export function renderAiAnalyticsView(
   const topChannelSummary =
     topChannel && (topChannel.conversations > 0 || topChannel.orders > 0)
       ? `${topChannel.label} lidera con ${topChannel.orders} pedido(s) y ${fmt(topChannel.revenue)} (${topChannel.percentRevenue}%).`
-      : "Aún no hay pedidos ni conversaciones registradas en este período. Conecta canales o prueba el QR en Mesas.";
+      : "Aún no hay pedidos ni conversaciones registradas en este período. Conecta canales o registra pedidos desde el agente.";
 
   const headerSubtitle =
     "Analítica unificada de todo el negocio: contabilidad, operación, clientes y rendimiento del agente IA en un solo lugar.";
@@ -405,7 +405,7 @@ export function renderAiAnalyticsView(
 
         <div class="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-stone-800/80">
           <div class="flex flex-wrap items-center gap-2.5">
-            <div class="inline-flex bg-stone-950 p-1 rounded-xl border border-stone-800" aria-label="Filtro por sede">
+            <div class="inline-flex bg-stone-950 p-1 rounded-xl border border-stone-800" aria-label="Filtro por modalidad">
               ${kitchenButtonsHtml}
             </div>
             <div class="inline-flex bg-stone-950 p-1 rounded-xl border border-stone-800" aria-label="Filtro por período">
@@ -440,7 +440,7 @@ export function renderAiAnalyticsView(
           ${kpiCard({
             title: "Pedidos Procesados",
             value: String(kpis.pedidosProcesados),
-            subtitle: `${kpis.activosOculta} oculta · ${kpis.activosLocal} local activos`,
+            subtitle: `${kpis.activosOculta} domicilio · ${kpis.activosLocal} local activos`,
             icon: "shopping-bag",
             iconBg: "bg-blue-500/15 text-blue-400 border border-blue-500/30",
           })}
@@ -502,11 +502,11 @@ export function renderAiAnalyticsView(
             <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
               <div class="flex items-center gap-2">
                 <i data-lucide="trending-up" class="w-4 h-4 text-emerald-400"></i>
-                <h2 class="text-sm font-bold text-stone-100">Evolución de Ingresos: Cocina Oculta vs Local (7 días)</h2>
+                <h2 class="text-sm font-bold text-stone-100">Evolución de Ingresos: Domicilios vs Local (7 días)</h2>
               </div>
               <div class="flex items-center gap-3 text-[11px] text-stone-400">
-                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>Cocina Oculta</span>
-                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Cocina Local</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>Domicilios</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Local</span>
               </div>
             </div>
             <div class="h-[270px] w-full">
@@ -520,7 +520,7 @@ export function renderAiAnalyticsView(
                 <i data-lucide="share-2" class="w-4 h-4 text-orange-400"></i>
                 <h2 class="text-sm font-bold text-stone-100">Arqueo por Canal de Origen</h2>
               </div>
-              <p class="text-[11px] text-stone-400 mb-4">Ingresos captados por redes sociales, web y QR en mesas.</p>
+              <p class="text-[11px] text-stone-400 mb-4">Ingresos captados por cada canal de origen (redes, web y otros).</p>
               <div class="space-y-3">
                 ${socialRowsHtml}
               </div>
@@ -537,7 +537,7 @@ export function renderAiAnalyticsView(
           <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5">
             <div class="flex items-center gap-2 mb-3">
               <i data-lucide="truck" class="w-4 h-4 text-orange-400"></i>
-              <h2 class="text-sm font-bold text-stone-100">Ventas por Modalidad &amp; Sede</h2>
+              <h2 class="text-sm font-bold text-stone-100">Ventas por Modalidad</h2>
             </div>
             <div class="h-44 w-full mb-4">
               <canvas id="bi-chart-service"></canvas>
@@ -579,12 +579,12 @@ export function renderAiAnalyticsView(
         <!-- P&L Summary Cards -->
         <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5">
-            <p class="text-[10px] font-bold uppercase tracking-wider text-orange-400">(+) Cocina Oculta (Domicilios)</p>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-orange-400">(+) Domicilios</p>
             <p class="text-2xl font-mono font-bold text-stone-100 mt-1">${escapeHtml(fmt(kpis.ventasOculta))}</p>
             <p class="text-[11px] text-stone-500 mt-1">${kpis.pedidosOculta} pedido(s) a domicilio</p>
           </div>
           <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5">
-            <p class="text-[10px] font-bold uppercase tracking-wider text-cyan-400">${tablesLocked ? "(+) Local Físico (Recoger)" : "(+) Local Físico (Mesas &amp; Recoger)"}</p>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-cyan-400">${tablesLocked ? "(+) Local (Recoger)" : "(+) Local (Mesas &amp; Recoger)"}</p>
             <p class="text-2xl font-mono font-bold text-cyan-300 mt-1">${escapeHtml(fmt(kpis.ventasLocal))}</p>
             <p class="text-[11px] text-stone-500 mt-1">${tablesLocked ? `Recoger: ${escapeHtml(fmt(kpis.ventasRecoger))}` : `Mesa: ${escapeHtml(fmt(kpis.ventasMesa))} · Recoger: ${escapeHtml(fmt(kpis.ventasRecoger))} · QR: ${kpis.pedidosQrMesa}`}</p>
           </div>
@@ -608,13 +608,13 @@ export function renderAiAnalyticsView(
                 <i data-lucide="filter" class="w-4 h-4 text-emerald-400"></i>
                 Libro Diario de Movimientos Contables (<span id="bi-ledger-count">${data.ledgerOrders.length}</span>)
               </h2>
-              <p class="text-xs text-stone-400 mt-0.5">Filtra por sede/cocina, origen (redes o QR en mesa), modalidad o estado y exporta a Excel/CSV.</p>
+              <p class="text-xs text-stone-400 mt-0.5">Filtra por modalidad, origen del pedido, tipo de servicio o estado y exporta a Excel/CSV.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <select id="bi-filter-kitchen" class="h-9 px-3 rounded-xl border border-stone-700 bg-stone-950 text-xs text-stone-200">
-                <option value="all">Todas las sedes</option>
-                <option value="cocina_oculta">Cocina Oculta</option>
-                <option value="cocina_local">Cocina Local</option>
+                <option value="all">Todas</option>
+                <option value="cocina_oculta">Domicilios</option>
+                <option value="cocina_local">Local</option>
               </select>
               <select id="bi-filter-social" class="h-9 px-3 rounded-xl border border-stone-700 bg-stone-950 text-xs text-stone-200">
                 <option value="all">Todos los orígenes</option>
@@ -623,13 +623,13 @@ export function renderAiAnalyticsView(
                 <option value="messenger">Messenger</option>
                 <option value="telegram">Telegram</option>
                 <option value="web">Widget Web</option>
-                <option value="qr_mesa">QR en Mesa</option>
+                ${tablesLocked ? "" : '<option value="qr_mesa">QR en Mesa</option>'}
                 <option value="directo">Directo</option>
               </select>
               <select id="bi-filter-service" class="h-9 px-3 rounded-xl border border-stone-700 bg-stone-950 text-xs text-stone-200">
                 <option value="all">Todas las modalidades</option>
                 <option value="domicilio">Domicilio</option>
-                <option value="mesa">En Mesa</option>
+                ${tablesLocked ? "" : '<option value="mesa">En Mesa</option>'}
                 <option value="recoger">Para Recoger</option>
               </select>
               <select id="bi-filter-status" class="h-9 px-3 rounded-xl border border-stone-700 bg-stone-950 text-xs text-stone-200">
@@ -650,9 +650,9 @@ export function renderAiAnalyticsView(
                   <th class="py-3 px-4">Fecha / Hora</th>
                   <th class="py-3 px-4">Orden #</th>
                   <th class="py-3 px-4">Cliente</th>
-                  <th class="py-3 px-4">Sede / Mesa</th>
+                  <th class="py-3 px-4">Canal de venta</th>
                   <th class="py-3 px-4">Origen</th>
-                  <th class="py-3 px-4">Modalidad</th>
+                  <th class="py-3 px-4">Tipo de servicio</th>
                   <th class="py-3 px-4">Detalle Platos</th>
                   <th class="py-3 px-4 text-right">Total Neto</th>
                   <th class="py-3 px-4 text-center">Estado</th>
@@ -673,7 +673,7 @@ export function renderAiAnalyticsView(
             <i data-lucide="utensils-crossed" class="w-4 h-4 text-orange-400"></i>
             <h2 class="text-sm font-bold text-stone-100">Ranking de Platos por Ingresos Reales</h2>
           </div>
-          <p class="text-xs text-stone-400 mb-4">Calculado automáticamente a partir de los ítems vendidos en la sede y período activos.</p>
+          <p class="text-xs text-stone-400 mb-4">Calculado automáticamente a partir de los ítems vendidos en el período y filtro activos.</p>
           ${topDishesHtml}
           ${outOfStockCardHtml}
         </div>
@@ -712,7 +712,7 @@ export function renderAiAnalyticsView(
                   <h3 class="font-bold text-sm truncate">Consultor IA &amp; Auditor de Negocio</h3>
                   <span class="px-2 py-0.5 rounded-full bg-black/30 border border-white/25 text-[9px] font-bold uppercase whitespace-nowrap shrink-0">DeepSeek · ${escapeHtml(data.aiEngine.model)}</span>
                 </div>
-                <p class="text-[11px] text-orange-100 truncate">Motor DeepSeek exclusivo para BI contable, rentabilidad dual y conversión.</p>
+                <p class="text-[11px] text-orange-100 truncate">Motor DeepSeek exclusivo para BI contable, rentabilidad y conversión.</p>
               </div>
             </div>
             <button type="button" id="bi-chat-reset" title="Reiniciar chat" class="p-2 rounded-lg text-white/80 hover:text-white hover:bg-white/15 transition cursor-pointer shrink-0">
@@ -733,7 +733,7 @@ export function renderAiAnalyticsView(
 
           <!-- Quick Suggestions -->
           <div class="px-3.5 py-2 border-t border-stone-800 bg-stone-900/90 flex gap-2 overflow-x-auto">
-            <button type="button" data-bi-prompt="¿Cómo va el comparativo entre Cocina Oculta y el Local Físico?" class="bi-prompt-chip px-2.5 py-1 rounded-lg bg-stone-950 hover:bg-orange-500/20 hover:text-orange-300 border border-stone-800 text-[11px] text-stone-300 whitespace-nowrap shrink-0 transition cursor-pointer">📊 Cocina Oculta vs Local</button>
+            <button type="button" data-bi-prompt="¿Cómo va el comparativo entre Domicilios y el Local?" class="bi-prompt-chip px-2.5 py-1 rounded-lg bg-stone-950 hover:bg-orange-500/20 hover:text-orange-300 border border-stone-800 text-[11px] text-stone-300 whitespace-nowrap shrink-0 transition cursor-pointer">📊 Domicilios vs Local</button>
             ${qrQuickChipsHtml}
             <button type="button" data-bi-prompt="¿Cómo rinden WhatsApp, Instagram, Messenger, Telegram y Web?" class="bi-prompt-chip px-2.5 py-1 rounded-lg bg-stone-950 hover:bg-orange-500/20 hover:text-orange-300 border border-stone-800 text-[11px] text-stone-300 whitespace-nowrap shrink-0 transition cursor-pointer">💬 WhatsApp vs Instagram</button>
             <button type="button" data-bi-prompt="¿Cuáles son los platos más vendidos y más rentables del menú?" class="bi-prompt-chip px-2.5 py-1 rounded-lg bg-stone-950 hover:bg-orange-500/20 hover:text-orange-300 border border-stone-800 text-[11px] text-stone-300 whitespace-nowrap shrink-0 transition cursor-pointer">🍽️ Platos más Rentables</button>
@@ -741,7 +741,7 @@ export function renderAiAnalyticsView(
           </div>
 
           <form id="bi-chat-form" class="p-3 border-t border-stone-800 bg-stone-900 flex items-center gap-2">
-            <input id="bi-chat-input" type="text" placeholder="Pregúntale al Consultor sobre Cocina Oculta, Local, QR en mesas o finanzas..." class="h-10 px-3.5 rounded-xl border border-stone-700 bg-stone-950 text-xs text-stone-100 flex-1 focus:outline-none focus:border-orange-500" />
+            <input id="bi-chat-input" type="text" placeholder="Pregúntale al Consultor sobre Domicilios, Local, pedidos o finanzas..." class="h-10 px-3.5 rounded-xl border border-stone-700 bg-stone-950 text-xs text-stone-100 flex-1 focus:outline-none focus:border-orange-500" />
             <button type="button" id="bi-voice-btn" title="Dictar por voz" class="h-10 w-10 rounded-xl border border-stone-700 bg-stone-950 hover:border-stone-500 text-stone-400 hover:text-stone-100 flex items-center justify-center shrink-0 transition cursor-pointer">
               <i data-lucide="mic" class="w-4 h-4"></i>
             </button>
@@ -760,7 +760,7 @@ export function renderAiAnalyticsView(
                 <i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i>
                 <span class="truncate">Agente Insights · ${escapeHtml(data.restaurantName)}</span>
               </h3>
-              <p class="text-[11px] text-emerald-100 truncate">Diagnóstico contable, dual y omnicanal automático.</p>
+              <p class="text-[11px] text-emerald-100 truncate">Diagnóstico contable, operativo y omnicanal automático.</p>
             </div>
             <span title="En vivo" class="relative flex items-center justify-center w-6 h-6 rounded-full bg-[#39ff14]/20 border border-[#39ff14]/50 shadow-[0_0_12px_rgba(57,255,20,0.45)] shrink-0">
               <span class="animate-ping absolute inline-flex h-3 w-3 rounded-full bg-[#39ff14] opacity-75"></span>
@@ -814,9 +814,9 @@ export function renderAiAnalyticsView(
                 <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5">
                   <i data-lucide="wallet" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
                   <div>
-                    <h4 class="text-xs font-bold text-amber-300">Balance Cocina Oculta &amp; Local</h4>
+                    <h4 class="text-xs font-bold text-amber-300">Balance Domicilios &amp; Local</h4>
                     <p class="text-[11px] text-stone-300 leading-snug mt-0.5">
-                      Cocina Oculta suma ${escapeHtml(fmt(kpis.ventasOculta))} (${kpis.pedidosOculta} ped.) y Local suma ${escapeHtml(fmt(kpis.ventasLocal))} (${kpis.pedidosLocal} ped.${qrSuffix}).
+                      Domicilios suma ${escapeHtml(fmt(kpis.ventasOculta))} (${kpis.pedidosOculta} ped.) y Local suma ${escapeHtml(fmt(kpis.ventasLocal))} (${kpis.pedidosLocal} ped.${qrSuffix}).
                     </p>
                   </div>
                 </div>
@@ -900,7 +900,7 @@ export function renderAiAnalyticsView(
                     labels: DATA.dailyTrend.map((d) => d.label),
                     datasets: [
                       {
-                        label: "Cocina Oculta",
+                        label: "Domicilios",
                         data: DATA.dailyTrend.map((d) => d.revenueOculta),
                         borderColor: "#f97316",
                         backgroundColor: "rgba(249, 115, 22, 0.14)",
@@ -911,7 +911,7 @@ export function renderAiAnalyticsView(
                         pointBackgroundColor: "#f97316",
                       },
                       {
-                        label: "Cocina Local",
+                        label: "Local",
                         data: DATA.dailyTrend.map((d) => d.revenueLocal),
                         borderColor: "#22c55e",
                         backgroundColor: "rgba(34, 197, 94, 0.14)",
@@ -1076,7 +1076,7 @@ export function renderAiAnalyticsView(
               const timeStr = d.toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
               const sedeText = o.kitchenStation === "cocina_local"
                 ? ("Local" + (o.tableName ? " · " + o.tableName : ""))
-                : "Cocina Oculta";
+                : "Domicilio";
               const sedeCls = o.kitchenStation === "cocina_local"
                 ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
                 : "bg-orange-500/15 text-orange-300 border-orange-500/30";
@@ -1108,7 +1108,7 @@ export function renderAiAnalyticsView(
               alert("No hay movimientos en el período seleccionado para exportar.");
               return;
             }
-            const headers = ["Fecha", "Hora", "Orden #", "Cliente", "Teléfono", "Sede", "Mesa", "Origen", "Modalidad", "Estado", "Detalle Platos", "Total Neto (" + DATA.currency + ")"];
+            const headers = ["Fecha", "Hora", "Orden #", "Cliente", "Teléfono", "Canal de venta", "Mesa", "Origen", "Tipo de servicio", "Estado", "Detalle Platos", "Total Neto (" + DATA.currency + ")"];
             const csvRows = rows.map((o) => {
               const d = new Date(o.createdAt);
               return [
@@ -1117,7 +1117,7 @@ export function renderAiAnalyticsView(
                 o.shortId,
                 '"' + String(o.customerName).replace(/"/g, '""') + '"',
                 o.customerPhone,
-                o.kitchenStation === "cocina_local" ? "Cocina Local" : "Cocina Oculta",
+                o.kitchenStation === "cocina_local" ? "Local" : "Domicilio",
                 '"' + String(o.tableName || "").replace(/"/g, '""') + '"',
                 ORIGIN_LABELS[o.socialChannel] || o.socialChannel,
                 SERVICE_LABELS[o.deliveryType] || o.deliveryType,
@@ -1145,7 +1145,7 @@ export function renderAiAnalyticsView(
         const voiceBtn = document.getElementById("bi-voice-btn");
         const reanalyzeBtn = document.getElementById("bi-reanalyze-btn");
 
-        const welcomeText = "¡Hola! Soy tu Consultor IA y Auditor Dual (Cocina Oculta + Local Físico) para " + DATA.restaurantName + ", impulsado exclusivamente por **DeepSeek (" + (DATA.aiEngine && DATA.aiEngine.model ? DATA.aiEngine.model : "deepseek-chat") + ")**.\\n\\nTengo acceso en tiempo real a los domicilios de Cocina Oculta, las comandas QR y mesas del Local Físico, rendimiento por red social, platos más rentables y costos operativos.\\n\\n¿En qué decisión contable, operativa o comercial te puedo ayudar hoy?";
+        const welcomeText = "¡Hola! Soy tu Consultor IA y Auditor de Negocio para " + DATA.restaurantName + ", impulsado exclusivamente por **DeepSeek (" + (DATA.aiEngine && DATA.aiEngine.model ? DATA.aiEngine.model : "deepseek-chat") + ")**.\\n\\nTengo acceso en tiempo real a los pedidos a domicilio y locales, ventas por redes sociales, platos más rentables y costos operativos.\\n\\n¿En qué decisión contable, operativa o comercial te puedo ayudar hoy?";
         let chatHistory = [{ id: "welcome", role: "assistant", content: welcomeText, time: new Date() }];
         let isSending = false;
         let speakingId = null;
@@ -1322,7 +1322,7 @@ export function renderAiAnalyticsView(
             chatHistory.push({
               id: String(Date.now()),
               role: "user",
-              content: "Re-analizar negocio con DeepSeek: balance contable, Cocina Oculta vs Local y recomendaciones prioritarias.",
+              content: "Re-analizar negocio con DeepSeek: balance contable, Domicilios vs Local y recomendaciones prioritarias.",
               time: new Date(),
             });
             isSending = true;
