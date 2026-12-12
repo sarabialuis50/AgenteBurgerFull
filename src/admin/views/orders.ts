@@ -16,7 +16,7 @@ const STATUS_STYLE: Record<
   }
 > = {
   nuevo: {
-    pillIdle: "bg-orange-500/15 border-orange-500/45 text-orange-200 hover:bg-orange-500/30",
+    pillIdle: "bg-amber-400/10 border-amber-400/40 text-amber-200 hover:bg-amber-400/20",
     pillActive: "bg-amber-400 border-amber-300 text-stone-950 font-bold shadow-sm",
     selectCls: "bg-amber-400/20 border-amber-400/60 text-amber-200 hover:bg-amber-400/30 font-semibold",
     optionBg: "#451a03",

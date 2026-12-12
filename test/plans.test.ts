@@ -265,7 +265,7 @@ describe("Planes: configuración del agente y rutas", () => {
     expect(html).toContain(">Recoger</a>");
     expect(html).toContain("Modalidad / Entrega");
     expect(html).not.toContain("Todas las sedes");
-    expect(html).toContain("text-orange-200");
+    expect(html).toContain("text-amber-200");
     expect(html).toContain("text-emerald-200");
     expect(html).toContain("bg-orange-600 border-orange-500");
 
