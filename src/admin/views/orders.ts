@@ -81,13 +81,10 @@ export function renderOrdersView(
         .join(" · ");
 
       const isLocal = o.kitchen_station === "cocina_local";
+      const stationLabel = isLocal ? (o.table_name?.trim() || "Recoger") : "Domicilio";
       const stationBadge = isLocal
-        ? `<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-semibold">Local${o.table_name ? ` · ${escapeHtml(o.table_name)}` : ""}</span>`
-        : `<span class="px-2 py-0.5 rounded bg-orange-500/15 text-orange-300 border border-orange-500/30 text-[10px] font-semibold">Domicilio</span>`;
-      const deliveryBadge =
-        o.delivery_type === "recoger"
-          ? `<span class="px-2 py-0.5 rounded bg-stone-800 uppercase text-[10px]">recoger</span>`
-          : "";
+        ? `<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-semibold">${escapeHtml(stationLabel)}</span>`
+        : `<span class="px-2 py-0.5 rounded bg-orange-500/15 text-orange-300 border border-orange-500/30 text-[10px] font-semibold">${escapeHtml(stationLabel)}</span>`;
       const clientTitle = o.customer_phone
         ? `<span>${escapeHtml(o.customer_name || "Cliente")}</span> <a href="tel:${escapeHtml(o.customer_phone.replace(/[^\d+]/g, ""))}" class="text-orange-300 hover:underline" title="Llamar al cliente">${escapeHtml(o.customer_phone)}</a>`
         : escapeHtml(o.customer_name || "Cliente");
@@ -109,7 +106,6 @@ export function renderOrdersView(
         <td class="py-3 px-3 text-xs">
           <div class="flex flex-wrap items-center gap-1">
             ${stationBadge}
-            ${deliveryBadge}
           </div>
           ${o.address ? `<div class="text-stone-400 mt-1">${escapeHtml(o.address)}</div>` : ""}
         </td>
@@ -147,7 +143,7 @@ export function renderOrdersView(
     },
     {
       id: "cocina_local",
-      label: "Local",
+      label: "Recoger",
       activeCls: "bg-emerald-600 border-emerald-500 text-white font-semibold shadow-sm",
       idleCls: "bg-emerald-500/10 border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/20",
     },

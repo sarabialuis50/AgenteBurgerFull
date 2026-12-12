@@ -262,7 +262,7 @@ describe("Planes: configuración del agente y rutas", () => {
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain(">Domicilios</a>");
-    expect(html).toContain(">Local</a>");
+    expect(html).toContain(">Recoger</a>");
     expect(html).toContain("Modalidad / Entrega");
     expect(html).not.toContain("Todas las sedes");
     expect(html).toContain("text-orange-200");

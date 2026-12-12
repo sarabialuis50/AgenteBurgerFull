@@ -563,7 +563,7 @@ export async function computeAiAnalytics(
       };
     });
 
-  // 7-day trend (Domicilios vs Local series)
+  // 7-day trend (Domicilios vs Recoger series)
   const trendBuckets = new Map<string, DailyTrendPoint>();
   for (let i = 6; i >= 0; i--) {
     const dayDate = new Date(now - i * 24 * 3600_000);
@@ -716,8 +716,8 @@ export function buildDeterministicConsultantReply(question: string, data: AiAnal
     data.kitchenFilter === "cocina_oculta"
       ? "Domicilios"
       : data.kitchenFilter === "cocina_local"
-        ? "Local"
-        : "Consolidado (Domicilios + Local)";
+        ? "Recoger"
+        : "Consolidado (Domicilios + Recoger)";
 
   if (lower.includes("qr")) {
     const pctQr =
@@ -726,7 +726,7 @@ export function buildDeterministicConsultantReply(question: string, data: AiAnal
   }
 
   if (lower.includes("reserva") || lower.includes("comensal") || lower.includes("ocupaci")) {
-    return `📅 **Ocupación de Mesas y Reservas del Local (${data.restaurantName}):**\n\n• **Mesas ocupadas/reservadas ahora:** ${kpis.mesasOcupadas}/${kpis.mesasTotales}\n• **Reservas en período:** ${kpis.reservasPeriodo} (${kpis.reservasConfirmadas} confirmadas/completadas)\n• **Comensales proyectados:** ${kpis.comensalesReservados} persona(s) · **Hoy:** ${kpis.reservasHoy}\n• **Ventas En Mesa:** ${fmt(kpis.ventasMesa)} (${kpis.countMesa} pedido(s))\n\n💡 **Operación:** El encargado del local gestiona mesas y reservas desde \`/cocina/local\`, manteniendo al día la disponibilidad para el bot.`;
+    return `📅 **Ocupación de Mesas y Reservas del Restaurante (${data.restaurantName}):**\n\n• **Mesas ocupadas/reservadas ahora:** ${kpis.mesasOcupadas}/${kpis.mesasTotales}\n• **Reservas en período:** ${kpis.reservasPeriodo} (${kpis.reservasConfirmadas} confirmadas/completadas)\n• **Comensales proyectados:** ${kpis.comensalesReservados} persona(s) · **Hoy:** ${kpis.reservasHoy}\n• **Ventas En Mesa:** ${fmt(kpis.ventasMesa)} (${kpis.countMesa} pedido(s))\n\n💡 **Operación:** El encargado gestiona mesas y reservas desde \`/cocina/local\`, manteniendo al día la disponibilidad para el bot.`;
   }
 
   if (
@@ -740,7 +740,7 @@ export function buildDeterministicConsultantReply(question: string, data: AiAnal
     lower.includes("caja") ||
     lower.includes("arqueo")
   ) {
-    return `💰 **Comparativo Domicilios vs Local (${scopeLabel}):**\n\n• **Domicilios:** ${fmt(kpis.ventasOculta)} (${kpis.pedidosOculta} pedido(s) · ${kpis.activosOculta} activos)\n• **Local (En Mesa + Recoger):** ${fmt(kpis.ventasLocal)} (${kpis.pedidosLocal} pedido(s) · ${kpis.activosLocal} activos)\n  - En Mesa: ${fmt(kpis.ventasMesa)} (${kpis.countMesa}) · Para Recoger: ${fmt(kpis.ventasRecoger)} (${kpis.countRecoger})\n  - De los cuales por **QR en Mesa**: ${kpis.pedidosQrMesa} pedido(s) (${fmt(kpis.ventasQrMesa)})\n• **Cancelados:** ${kpis.canceladosCount} (${fmt(kpis.canceladosTotal)})\n• **Ingreso Neto:** ${fmt(kpis.ingresosNetos)}\n\n💡 **Tip Contable:** Exporta el Libro Diario desde *Contabilidad y Caja* filtrando por modalidad (\`Domicilios\` o \`Local\`) para cuadrar cada caja por separado.`;
+    return `💰 **Comparativo Domicilios vs Recoger (${scopeLabel}):**\n\n• **Domicilios:** ${fmt(kpis.ventasOculta)} (${kpis.pedidosOculta} pedido(s) · ${kpis.activosOculta} activos)\n• **Recoger:** ${fmt(kpis.ventasLocal)} (${kpis.pedidosLocal} pedido(s) · ${kpis.activosLocal} activos)\n  - En Mesa: ${fmt(kpis.ventasMesa)} (${kpis.countMesa}) · Para Recoger: ${fmt(kpis.ventasRecoger)} (${kpis.countRecoger})\n  - De los cuales por **QR en Mesa**: ${kpis.pedidosQrMesa} pedido(s) (${fmt(kpis.ventasQrMesa)})\n• **Cancelados:** ${kpis.canceladosCount} (${fmt(kpis.canceladosTotal)})\n• **Ingreso Neto:** ${fmt(kpis.ingresosNetos)}\n\n💡 **Tip Contable:** Exporta el Libro Diario desde *Contabilidad y Caja* filtrando por modalidad (\`Domicilios\` o \`Recoger\`) para cuadrar cada caja por separado.`;
   }
 
   if (
@@ -755,7 +755,7 @@ export function buildDeterministicConsultantReply(question: string, data: AiAnal
       (c) =>
         `• **${c.label}:** ${c.channel === "qr_mesa" ? `${c.orders} pedido(s) QR` : `${c.conversations} chat(s), ${c.orders} pedido(s)`} · ${fmt(c.revenue)} (${c.percentRevenue}%)`,
     );
-    return `💬 **Rendimiento por Canal de Origen (${scopeLabel}):**\n\n${lines.join("\n")}\n\n💡 **Recomendación:** Impulsa combos de domicilio en WhatsApp/Instagram para Domicilios y promueve los pedidos locales en el local.`;
+    return `💬 **Rendimiento por Canal de Origen (${scopeLabel}):**\n\n${lines.join("\n")}\n\n💡 **Recomendación:** Impulsa combos de domicilio en WhatsApp/Instagram para Domicilios y promueve los pedidos para recoger.`;
   }
 
   if (
@@ -788,7 +788,7 @@ export function buildDeterministicConsultantReply(question: string, data: AiAnal
     return `🤖 **Eficiencia y Costo del Agente IA:**\n\n• **Respuestas generadas por el bot:** ${kpis.mensajesBotPeriodo}\n• **Costo estimado LLM en período:** $${kpis.costoIaUsd.toFixed(4)} USD\n• **Ingresos consolidados en período:** ${fmt(kpis.ingresosNetos)}\n\n💡 El sistema atiende 24/7 redes sociales y además recibe comandas directas por QR en mesas sin costo extra de tokens.`;
   }
 
-  return `📊 **Balance Gerencial · ${scopeLabel} (${data.restaurantName}):**\n\n• **Ingresos Netos:** ${fmt(kpis.ingresosNetos)} (Hoy: ${fmt(kpis.ventasHoy)})\n• **Domicilios:** ${fmt(kpis.ventasOculta)} (${kpis.pedidosOculta} ped. · ${kpis.activosOculta} activos)\n• **Local (Mesas & Recoger):** ${fmt(kpis.ventasLocal)} (${kpis.pedidosLocal} ped. · ${kpis.activosLocal} activos)\n• **Pedidos QR en Mesas:** ${kpis.pedidosQrMesa} (${fmt(kpis.ventasQrMesa)})\n• **Mesas & Reservas:** ${kpis.mesasOcupadas}/${kpis.mesasTotales} ocupadas · ${kpis.reservasPeriodo} reserva(s)\n• **Ticket Promedio:** ${fmt(kpis.ticketPromedio)} · **Conversión Bot:** ${kpis.tasaConversion}%\n• **Costo LLM estimado:** $${kpis.costoIaUsd.toFixed(4)} USD\n\n¿Sobre qué modalidad o indicador deseas profundizar (Domicilios vs Local, QR en mesas, canales sociales o rentabilidad)?`;
+  return `📊 **Balance Gerencial · ${scopeLabel} (${data.restaurantName}):**\n\n• **Ingresos Netos:** ${fmt(kpis.ingresosNetos)} (Hoy: ${fmt(kpis.ventasHoy)})\n• **Domicilios:** ${fmt(kpis.ventasOculta)} (${kpis.pedidosOculta} ped. · ${kpis.activosOculta} activos)\n• **Recoger:** ${fmt(kpis.ventasLocal)} (${kpis.pedidosLocal} ped. · ${kpis.activosLocal} activos)\n• **Pedidos QR en Mesas:** ${kpis.pedidosQrMesa} (${fmt(kpis.ventasQrMesa)})\n• **Mesas & Reservas:** ${kpis.mesasOcupadas}/${kpis.mesasTotales} ocupadas · ${kpis.reservasPeriodo} reserva(s)\n• **Ticket Promedio:** ${fmt(kpis.ticketPromedio)} · **Conversión Bot:** ${kpis.tasaConversion}%\n• **Costo LLM estimado:** $${kpis.costoIaUsd.toFixed(4)} USD\n\n¿Sobre qué modalidad o indicador deseas profundizar (Domicilios vs Recoger, QR en mesas, canales sociales o rentabilidad)?`;
 }
 
 function buildAnalyticsSnapshot(data: AiAnalyticsData) {
@@ -796,7 +796,7 @@ function buildAnalyticsSnapshot(data: AiAnalyticsData) {
   return {
     restaurante: data.restaurantName,
     modelo_operativo:
-      "Pedidos a domicilio y locales (recoger o en mesa) con seguimiento de estados desde el panel",
+      "Pedidos a domicilio y para recoger (o en mesa) con seguimiento de estados desde el panel",
     filtro_sede_activo: data.kitchenFilter,
     moneda: data.currency,
     periodo: data.period,
@@ -861,8 +861,8 @@ export function buildDefaultRecommendations(data: AiAnalyticsData): AiInsightRec
       tone: "blue",
     },
     {
-      title: "Balance Domicilios & Local",
-      detail: `Domicilios suma ${fmt(data.kpis.ventasOculta)} (${data.kpis.pedidosOculta} ped.) y Local suma ${fmt(data.kpis.ventasLocal)} (${data.kpis.pedidosLocal} ped. · ${data.kpis.pedidosQrMesa} por QR).`,
+      title: "Balance Domicilios & Recoger",
+      detail: `Domicilios suma ${fmt(data.kpis.ventasOculta)} (${data.kpis.pedidosOculta} ped.) y Recoger suma ${fmt(data.kpis.ventasLocal)} (${data.kpis.pedidosLocal} ped. · ${data.kpis.pedidosQrMesa} por QR).`,
       tone: "amber",
     },
     {
@@ -909,7 +909,7 @@ export async function askAiConsultant(opts: {
   const snapshot = buildAnalyticsSnapshot(data);
   const systemPrompt = `Eres el Consultor IA & Auditor BI de ${data.restaurantName}, con dos modalidades de venta:
 - Domicilios: pedidos a domicilio captados por WhatsApp, Instagram, Messenger, Telegram y Web.
-- Local: pedidos para recoger (y en mesa cuando el plan lo incluye), además de mesas y reservas cuando estén habilitadas.
+- Recoger: pedidos para recoger y, cuando el plan lo incluye, pedidos en mesa. También mesas y reservas cuando estén habilitadas.
 Responde en español de forma clara, ejecutiva, accionable y concisa (máximo 180 palabras), usando viñetas cuando ayude.
 Basate EXCLUSIVAMENTE en los datos reales del restaurante proporcionados abajo.
 
@@ -976,7 +976,7 @@ export async function generateDeepSeekInsights(opts: {
 
   const fallbackRecs = buildDefaultRecommendations(data);
   const fallbackReply = buildDeterministicConsultantReply(
-    "Hazme un balance contable y diagnóstico gerencial comparando Domicilios y el Local.",
+    "Hazme un balance contable y diagnóstico gerencial comparando Domicilios y Recoger.",
     data,
   );
 
@@ -995,7 +995,7 @@ export async function generateDeepSeekInsights(opts: {
 {
   "recommendations": [
     { "title": "Título corto 1", "detail": "Acción concreta basada en cifras reales (máx 140 caracteres)", "tone": "blue" },
-    { "title": "Título corto 2", "detail": "Acción concreta sobre Domicilios vs Local (máx 140 caracteres)", "tone": "amber" },
+    { "title": "Título corto 2", "detail": "Acción concreta sobre Domicilios vs Recoger (máx 140 caracteres)", "tone": "amber" },
     { "title": "Título corto 3", "detail": "Acción concreta sobre QR en mesas o menú (máx 140 caracteres)", "tone": "purple" }
   ],
   "summaryReply": "Diagnóstico ejecutivo en español (máx 140 palabras) con cifras reales del snapshot."

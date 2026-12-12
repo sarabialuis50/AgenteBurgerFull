@@ -38,11 +38,11 @@ describe("Análisis IA · Centro Contable & Gerencial BI (Opción B Dual)", () =
     expect(html).toContain("Análisis IA");
     expect(html).toContain("Analítica unificada de todo el negocio");
     expect(html).toContain("(+) Domicilios");
-    expect(html).toContain("(+) Local (Mesas &amp; Recoger)");
+    expect(html).toContain("(+) Mesas &amp; Recoger");
     expect(html).toContain("(=) Ingreso Neto Consolidado");
     expect(html).toContain("Pedidos QR en Mesas");
     expect(html).toContain("Balance Domicilios");
-    expect(html).toContain("Domicilios vs Local");
+    expect(html).toContain("Domicilios vs Recoger");
     expect(html).toContain("Análisis contable, operativo y estratégico.");
     expect(html).toContain("animate-ping");
     expect(html).not.toContain("Auditoría en Vivo");
@@ -156,7 +156,7 @@ describe("Análisis IA · Centro Contable & Gerencial BI (Opción B Dual)", () =
     expect(localOnly.kpis.pedidosQrMesa).toBe(1);
   });
 
-  it("responde consultas sobre Domicilios vs Local y QR en mesas en POST /admin/ai-analytics/chat", async () => {
+  it("responde consultas sobre Domicilios vs Recoger y QR en mesas en POST /admin/ai-analytics/chat", async () => {
     const headers = authHeaders(ctx.env.DASHBOARD_PASSWORD);
 
     const resCompare = await app.fetch(
@@ -175,7 +175,7 @@ describe("Análisis IA · Centro Contable & Gerencial BI (Opción B Dual)", () =
     expect(resCompare.status).toBe(200);
     const jsonCompare = (await resCompare.json()) as { reply: string };
     expect(jsonCompare.reply).toContain("Domicilios");
-    expect(jsonCompare.reply).toContain("Local");
+    expect(jsonCompare.reply).toContain("Recoger");
 
     const resQr = await app.fetch(
       new Request("http://localhost/admin/ai-analytics/chat", {
