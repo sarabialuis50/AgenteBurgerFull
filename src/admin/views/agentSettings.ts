@@ -1,5 +1,6 @@
 import { escapeHtml } from "../../public/privacy";
 import type { MessageStyle, RestaurantConfig, TonePreset } from "../../config";
+import { PLAN_LABELS, planAllowsSection, planFeature } from "../../plans";
 
 const SPEED_OPTIONS: { seconds: number; title: string; subtitle: string; badge?: string }[] = [
   {
@@ -113,15 +114,23 @@ function renderToggleCard(opts: {
   icon: string;
   title: string;
   subtitle: string;
+  disabled?: boolean;
+  lockedNote?: string;
 }): string {
-  return `<label class="cursor-pointer rounded-lg border border-stone-800 bg-stone-950/70 px-4 py-3 hover:border-stone-700 has-[:checked]:border-orange-500/70 has-[:checked]:bg-orange-500/10 flex items-start gap-3 transition">
-    <input type="checkbox" name="${escapeHtml(opts.name)}" value="1" ${opts.checked ? "checked" : ""} class="mt-0.5 w-4 h-4 rounded accent-orange-500 shrink-0" />
+  const baseCard =
+    "rounded-lg border px-4 py-3 flex items-start gap-3 transition";
+  const cardCls = opts.disabled
+    ? `${baseCard} cursor-not-allowed opacity-60 border-stone-800/70 bg-stone-950/40`
+    : `${baseCard} cursor-pointer border-stone-800 bg-stone-950/70 hover:border-stone-700 has-[:checked]:border-orange-500/70 has-[:checked]:bg-orange-500/10`;
+  return `<label class="${cardCls}">
+    <input type="checkbox" name="${escapeHtml(opts.name)}" value="1" ${opts.checked ? "checked" : ""} ${opts.disabled ? "disabled" : ""} class="mt-0.5 w-4 h-4 rounded accent-orange-500 shrink-0" />
     <div class="min-w-0">
       <div class="flex items-center gap-1.5">
         <i data-lucide="${escapeHtml(opts.icon)}" class="w-3.5 h-3.5 text-orange-400 shrink-0"></i>
         <span class="text-sm font-semibold text-stone-100">${escapeHtml(opts.title)}</span>
       </div>
       <p class="text-xs text-stone-400 mt-0.5">${escapeHtml(opts.subtitle)}</p>
+      ${opts.lockedNote ? `<p class="text-[10px] text-orange-300 mt-1">${escapeHtml(opts.lockedNote)}</p>` : ""}
     </div>
   </label>`;
 }
@@ -244,7 +253,9 @@ export function renderAgentSettingsView(cfg: RestaurantConfig, saved = false): s
             checked: cfg.superpowers.orders,
             icon: "shopping-bag",
             title: "Tomar pedidos",
-            subtitle: "Arma órdenes para domicilio (Cocina Oculta), en mesa o para recoger (Cocina Local) con total exacto.",
+            subtitle: planAllowsSection(cfg.plan, "tables")
+              ? "Arma órdenes para domicilio (Cocina Oculta), en mesa o para recoger (Cocina Local) con total exacto."
+              : "Arma órdenes para domicilio o para recoger con total exacto.",
           })}
           ${renderToggleCard({
             name: "power_reservations",
@@ -252,6 +263,8 @@ export function renderAgentSettingsView(cfg: RestaurantConfig, saved = false): s
             icon: "calendar-check",
             title: "Reservar mesas",
             subtitle: "Consulta mesas disponibles y registra reservas en tu agenda.",
+            disabled: !planAllowsSection(cfg.plan, "reservations"),
+            lockedNote: `Disponible en Plan ${PLAN_LABELS[planFeature("reservations")?.required ?? "pro"]}. El plan lo controla tu proveedor de servicio.`,
           })}
           ${renderToggleCard({
             name: "power_payments",

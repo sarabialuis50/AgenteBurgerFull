@@ -1,25 +1,56 @@
 import { escapeHtml } from "../../public/privacy";
 import { parseUserPermissions, type AdminUserRow } from "../../db/users";
 import { ADMIN_SECTION_GROUPS, ROLE_PRESETS } from "../permissions";
+import {
+  PLAN_LABELS,
+  normalizePlan,
+  planAllowsSection,
+  planBadge,
+  sectionMinPlan,
+  type PlanId,
+} from "../../plans";
 
-const DEFAULT_CREATE_PERMS = new Set(
-  ROLE_PRESETS.find((p) => p.id === "pedidos")?.sections ?? [],
-);
+const PEDIDOS_PRESET_SECTIONS =
+  ROLE_PRESETS.find((p) => p.id === "pedidos")?.sections ?? [];
 
 const SECTION_LABEL_BY_KEY: Record<string, string> = Object.fromEntries(
   ADMIN_SECTION_GROUPS.flatMap((g) => g.sections.map((s) => [s.key, s.label])),
 );
 
-function renderPermissionCheckboxes(selected: Set<string>, formScopeId: string): string {
+function badgeHtml(required: PlanId | null, small = false): string {
+  const badge = planBadge(required);
+  if (!badge) return "";
+  const cls =
+    badge === "Plus"
+      ? "bg-[#00d9ff]/20 text-[#5ceeff] border-[#00d9ff]/40"
+      : "bg-orange-500/20 text-orange-300 border-orange-500/40";
+  return `<span class="ml-auto px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider leading-none border ${cls} shrink-0">${badge}</span>`;
+}
+
+function renderPermissionCheckboxes(
+  selected: Set<string>,
+  formScopeId: string,
+  plan: PlanId,
+): string {
   return ADMIN_SECTION_GROUPS.map((group, idx) => {
     const groupId = `${formScopeId}-grp-${idx}`;
     const itemsHtml = group.sections
-      .map(
-        (sec) => `<label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-stone-950/80 border border-stone-800 hover:border-stone-700 text-xs text-stone-200 cursor-pointer">
+      .map((sec) => {
+        const required = sectionMinPlan(sec.key);
+        const allowed = planAllowsSection(plan, sec.key);
+        if (!allowed) {
+          const requiredLabel = PLAN_LABELS[required ?? "pro"];
+          return `<label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-stone-950/40 border border-stone-800/70 text-xs text-stone-500 cursor-not-allowed opacity-70" title="Disponible en Plan ${escapeHtml(requiredLabel)}">
+            <input type="checkbox" disabled class="w-3.5 h-3.5 rounded" />
+            <span class="truncate">${escapeHtml(sec.label)}</span>
+            ${badgeHtml(required)}
+          </label>`;
+        }
+        return `<label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-stone-950/80 border border-stone-800 hover:border-stone-700 text-xs text-stone-200 cursor-pointer">
           <input type="checkbox" name="perm" value="${escapeHtml(sec.key)}" data-group-target="${groupId}" ${selected.has(sec.key) ? "checked" : ""} />
           <span class="truncate">${escapeHtml(sec.label)}</span>
-        </label>`,
-      )
+        </label>`;
+      })
       .join("");
 
     return `<div class="p-3 rounded-xl bg-stone-950/60 border border-stone-800 space-y-2">
@@ -38,13 +69,19 @@ export function renderUsersView(opts: {
   users: AdminUserRow[];
   msg?: string;
   error?: string;
+  plan?: PlanId;
 }): string {
+  const plan = normalizePlan(opts.plan);
+  const allowedSections = (sections: string[]) =>
+    sections.filter((key) => planAllowsSection(plan, key));
+  const defaultPerms = new Set(allowedSections(PEDIDOS_PRESET_SECTIONS));
+
   const presetButtonsHtml = ROLE_PRESETS.map(
     (p) =>
       `<button type="button" data-preset="${escapeHtml(p.id)}" class="px-2.5 py-1 rounded-lg bg-stone-950 hover:bg-orange-500/15 border border-stone-700 hover:border-orange-500/50 text-[11px] font-medium text-stone-200 hover:text-orange-300 cursor-pointer transition">${escapeHtml(p.label)}</button>`,
   ).join("");
 
-  const createCheckboxesHtml = renderPermissionCheckboxes(DEFAULT_CREATE_PERMS, "create-user");
+  const createCheckboxesHtml = renderPermissionCheckboxes(defaultPerms, "create-user", plan);
 
   const userCardsHtml =
     opts.users.length === 0
@@ -117,7 +154,7 @@ export function renderUsersView(opts: {
                   <input type="hidden" name="active" value="${active ? "1" : "0"}" />
 
                   <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                    ${renderPermissionCheckboxes(selected, `edit-user-${idx}`)}
+                    ${renderPermissionCheckboxes(selected, `edit-user-${idx}`, plan)}
                   </div>
 
                   <div class="flex justify-end">
@@ -132,14 +169,20 @@ export function renderUsersView(opts: {
           .join("");
 
   const presetsJson = JSON.stringify(
-    Object.fromEntries(ROLE_PRESETS.map((p) => [p.id, { label: p.label, sections: p.sections }])),
+    Object.fromEntries(
+      ROLE_PRESETS.map((p) => [
+        p.id,
+        { label: p.label, sections: allowedSections(p.sections) },
+      ]),
+    ),
   );
 
   return `
     <div class="mb-6">
       <h1 class="text-2xl font-bold">Usuarios y Permisos por Sección</h1>
       <p class="text-sm text-stone-400 mt-1">
-        El usuario <strong class="text-stone-200">admin</strong> (Super Admin) siempre ve todas las secciones. Cada usuario del equipo que crees aquí solo verá las secciones que marques abajo.
+        El usuario <strong class="text-stone-200">admin</strong> (Super Admin) siempre ve todas las secciones habilitadas por el plan. Cada usuario del equipo que crees aquí solo verá las secciones que marques abajo.
+        Las secciones con candado <span class="text-orange-300">PRO</span>/<span class="text-[#5ceeff]">PLUS</span> están bloqueadas por el plan del restaurante y no se pueden asignar.
       </p>
     </div>
 

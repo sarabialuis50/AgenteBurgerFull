@@ -90,6 +90,7 @@ export async function createTestEnv() {
     BOT_NAME: "Asistente Burger Full",
     TIMEZONE: "America/Bogota",
     CURRENCY: "COP",
+    PLAN: "plus",
     BUFFER_SECONDS: "12",
     LLM_PROVIDER: "openai",
     OPENAI_MODEL: "gpt-4o-mini",

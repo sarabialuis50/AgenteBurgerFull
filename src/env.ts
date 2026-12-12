@@ -10,6 +10,8 @@ export interface Env {
   BOT_NAME?: string;
   TIMEZONE?: string;
   CURRENCY?: string;
+  /** Plan comercial: basico | pro | plus. Lo controla el proveedor. */
+  PLAN?: string;
   BUFFER_SECONDS?: string;
   LLM_PROVIDER?: string;
   OPENAI_MODEL?: string;

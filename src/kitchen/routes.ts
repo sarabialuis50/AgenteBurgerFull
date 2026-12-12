@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { timingSafeEqual } from "../channels/crypto";
 import { loadRestaurantConfig } from "../config";
+import { normalizePlan, planAllowsSection } from "../plans";
+import { renderPublicLockedPage } from "../public/locked";
 import { Db } from "../db/client";
 import { OrdersRepo, isValidOrderStatus, releaseTableIfNoActiveOrders, activeOrdersByTable, type KitchenStation } from "../db/orders";
 import { ReservationsRepo, isValidReservationStatus } from "../db/reservations";
@@ -19,6 +21,28 @@ import {
 import { renderDarkKitchenPage, renderLocalKitchenPage } from "./views";
 
 export const kitchenApp = new Hono<{ Bindings: Env }>();
+
+// Las pantallas KDS pertenecen al Plan PLUS. Sin ese plan no se muestra ni el
+// formulario de PIN: la ruta responde bloqueada (y las APIs, 403).
+kitchenApp.use("*", async (c, next) => {
+  const plan = normalizePlan(c.env.PLAN);
+  if (planAllowsSection(plan, "kds-oculta")) return next();
+
+  if (c.req.method !== "GET" || c.req.path.endsWith("/feed")) {
+    return c.json({ error: "Las pantallas de cocina están disponibles en el Plan PLUS." }, 403);
+  }
+
+  const cfg = await loadRestaurantConfig(c.env);
+  const isLocal = c.req.path.includes("/local");
+  return c.html(
+    renderPublicLockedPage({
+      restaurantName: cfg.restaurantName,
+      title: isLocal ? "Cocina Local" : "Cocina Oculta",
+      requiredPlan: "plus",
+    }),
+    403,
+  );
+});
 
 function registerStationAuthRoutes(station: KitchenStation) {
   const prefix = station === "cocina_oculta" ? "/oculta" : "/local";

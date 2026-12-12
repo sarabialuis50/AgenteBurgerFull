@@ -40,7 +40,9 @@ import {
   setAdminSessionCookie,
 } from "./auth";
 import { firstAllowedHref, sanitizePermissions, sectionForPath, userCan } from "./permissions";
-import { renderAdminLayout } from "./views/layout";
+import { renderAdminLayout, type AdminTab } from "./views/layout";
+import { renderPlanLockedBody } from "./views/locked";
+import { PLAN_LABELS, normalizePlan, planAllowsSection, planFeature } from "../plans";
 import { renderUsersView } from "./views/users";
 import { renderOverviewView } from "./views/overview";
 import { renderConversationsView } from "./views/conversations";
@@ -70,6 +72,41 @@ import { AI_ANALYTICS_HEAD, renderAiAnalyticsView } from "./views/aiAnalytics";
 export const adminApp = new Hono<{ Bindings: Env }>();
 
 adminApp.use("*", adminAuthMiddleware());
+
+// Techo del plan: si la sección pertenece a un plan superior, se muestra la
+// vista bloqueada para TODOS (incluido Super Admin). Los POST/acciones se
+// rechazan con 403 para que el bloqueo no sea solo cosmético.
+adminApp.use("*", async (c, next) => {
+  const section = sectionForPath(c.req.path);
+  if (!section) return next();
+
+  const plan = normalizePlan(c.env.PLAN);
+  if (planAllowsSection(plan, section)) return next();
+
+  const feature = planFeature(section);
+  const requiredLabel = PLAN_LABELS[feature?.required ?? "pro"];
+
+  if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+    return c.json(
+      { error: `Esta función está disponible en el Plan ${requiredLabel}.` },
+      403,
+    );
+  }
+
+  const cfg = await loadRestaurantConfig(c.env);
+  return c.html(
+    renderAdminLayout({
+      title: feature?.title ?? "Función bloqueada",
+      activeTab: section as AdminTab,
+      restaurantName: cfg.restaurantName,
+      plan,
+      botActive: cfg.botActive,
+      user: getCurrentAdminUser(c),
+      body: renderPlanLockedBody(section, plan),
+    }),
+    200,
+  );
+});
 
 adminApp.get("/login", async (c) => {
   const cfg = await loadRestaurantConfig(c.env);
@@ -159,6 +196,7 @@ adminApp.get("/sin-acceso", async (c) => {
       title: "Sin secciones",
       activeTab: "overview",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user,
       body: `<div class="bg-stone-900 border border-stone-800 rounded-xl p-8 text-center space-y-3">
@@ -217,6 +255,7 @@ adminApp.get("/overview", async (c) => {
       title: "Resumen",
       activeTab: "overview",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: currentUser,
       body: renderOverviewView({
@@ -268,6 +307,7 @@ adminApp.get("/conversations", async (c) => {
       title: "Chats",
       activeTab: "conversations",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       body: renderConversationsView({ conversations, selected, messages, channelFilter }),
@@ -337,6 +377,7 @@ adminApp.get("/menu", async (c) => {
       title: "Menú",
       activeTab: "menu",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       extraHead: MENU_SHEETJS_HEAD,
@@ -415,6 +456,7 @@ adminApp.get("/tables", async (c) => {
       title: "Mesas",
       activeTab: "tables",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       extraHead: TABLES_QR_HEAD,
@@ -482,6 +524,7 @@ adminApp.get("/reservations", async (c) => {
       title: "Reservas",
       activeTab: "reservations",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       body: renderReservationsView(rows, status),
@@ -524,6 +567,7 @@ adminApp.get("/orders", async (c) => {
       title: "Pedidos",
       activeTab: "orders",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       body: renderOrdersView(rows, status, cfg.currency, kitchen),
@@ -619,6 +663,7 @@ adminApp.get("/customers", async (c) => {
       title: "Clientes",
       activeTab: "customers",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       extraHead: CUSTOMERS_SHEETJS_HEAD,
@@ -716,6 +761,7 @@ adminApp.get("/payments", async (c) => {
       title: "Medios de pago",
       activeTab: "payments",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       body: renderPaymentsView(methods, baseUrl),
@@ -782,6 +828,7 @@ adminApp.get("/kb", async (c) => {
       title: "Conocimiento",
       activeTab: "kb",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       body: renderKbView(docs, msg),
@@ -796,6 +843,7 @@ adminApp.get("/kb/new", async (c) => {
       title: "Nuevo documento",
       activeTab: "kb",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       body: renderKbEditorView(null),
@@ -812,6 +860,7 @@ adminApp.get("/kb/:id/edit", async (c) => {
       title: "Editar documento",
       activeTab: "kb",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       body: renderKbEditorView(doc),
@@ -893,6 +942,7 @@ adminApp.get("/agent-settings", async (c) => {
       title: "Ajustes",
       activeTab: "agent-settings",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       body: renderAgentSettingsView(cfg, c.req.query("saved") === "1"),
@@ -916,6 +966,7 @@ adminApp.post("/agent-settings", async (c) => {
     : Math.max(2, Math.min(60, parsedSpeed));
 
   const botActive = String(body.bot_status ?? "active") !== "paused" ? "1" : "0";
+  const plan = normalizePlan(c.env.PLAN);
 
   await new SettingsRepo(new Db(c.env.DB)).setMany({
     [SETTING_KEYS.TONE_PRESET]: tonePreset,
@@ -925,7 +976,11 @@ adminApp.post("/agent-settings", async (c) => {
     [SETTING_KEYS.MESSAGE_STYLE]: messageStyle,
     [SETTING_KEYS.BOT_ACTIVE]: botActive,
     [SETTING_KEYS.POWER_ORDERS]: body.power_orders === "1" ? "1" : "0",
-    [SETTING_KEYS.POWER_RESERVATIONS]: body.power_reservations === "1" ? "1" : "0",
+    // Si el plan bloquea reservas no se toca la preferencia guardada: el plan
+    // las fuerza apagadas en runtime y, al subir de plan, se recupera sola.
+    ...(planAllowsSection(plan, "reservations")
+      ? { [SETTING_KEYS.POWER_RESERVATIONS]: body.power_reservations === "1" ? "1" : "0" }
+      : {}),
     [SETTING_KEYS.POWER_PAYMENTS]: body.power_payments === "1" ? "1" : "0",
     [SETTING_KEYS.POWER_MEDIA]: body.power_media === "1" ? "1" : "0",
     [SETTING_KEYS.POWER_HANDOFF]: body.power_handoff === "1" ? "1" : "0",
@@ -966,6 +1021,7 @@ adminApp.get("/improvements", async (c) => {
       title: "Mejoras",
       activeTab: "improvements",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       body: renderImprovementsView({
@@ -1036,6 +1092,7 @@ adminApp.get("/connections", async (c) => {
       title: "Conexiones",
       activeTab: "connections",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       body: renderConnectionsView(summary),
@@ -1053,6 +1110,7 @@ adminApp.get("/settings", async (c) => {
       title: "Configuración",
       activeTab: "settings",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       body: renderSettingsView(cfg, c.req.query("saved") === "1", {
@@ -1157,12 +1215,14 @@ adminApp.get("/users", async (c) => {
       title: "Usuarios",
       activeTab: "users",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       body: renderUsersView({
         users,
         msg: c.req.query("msg"),
         error: c.req.query("error"),
+        plan: cfg.plan,
       }),
     }),
   );
@@ -1170,7 +1230,9 @@ adminApp.get("/users", async (c) => {
 
 adminApp.post("/users", async (c) => {
   const fd = await c.req.formData();
-  const perms = sanitizePermissions(fd.getAll("perm").map(String));
+  const perms = sanitizePermissions(fd.getAll("perm").map(String)).filter((key) =>
+    planAllowsSection(normalizePlan(c.env.PLAN), key),
+  );
   try {
     const user = await new AdminUsersRepo(new Db(c.env.DB)).create({
       username: String(fd.get("username") ?? ""),
@@ -1193,7 +1255,9 @@ adminApp.post("/users", async (c) => {
 adminApp.post("/users/:id", async (c) => {
   const id = c.req.param("id");
   const fd = await c.req.formData();
-  const perms = sanitizePermissions(fd.getAll("perm").map(String));
+  const perms = sanitizePermissions(fd.getAll("perm").map(String)).filter((key) =>
+    planAllowsSection(normalizePlan(c.env.PLAN), key),
+  );
   const rawPass = String(fd.get("password") ?? "");
   try {
     await new AdminUsersRepo(new Db(c.env.DB)).update(id, {
@@ -1270,6 +1334,7 @@ adminApp.get("/metrics", async (c) => {
       title: "Métricas",
       activeTab: "metrics",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       body: renderMetricsView({
@@ -1339,6 +1404,7 @@ adminApp.get("/costs", async (c) => {
       title: "Costos",
       activeTab: "costs",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       body: renderCostsView({ totalUsd30d, totalUsdToday, byModel, whatsapp }),
@@ -1360,6 +1426,7 @@ adminApp.get("/ai-analytics", async (c) => {
       title: "Análisis IA",
       activeTab: "ai-analytics",
       restaurantName: cfg.restaurantName,
+      plan: cfg.plan,
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       extraHead: AI_ANALYTICS_HEAD,

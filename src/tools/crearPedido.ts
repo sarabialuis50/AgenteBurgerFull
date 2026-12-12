@@ -15,6 +15,7 @@ import { TablesRepo } from "../db/tables";
 import { PaymentsRepo } from "../db/payments";
 import { CustomersRepo } from "../db/customers";
 import { loadRestaurantConfig } from "../config";
+import { planAllowsSection } from "../plans";
 
 function norm(s: string): string {
   return s
@@ -47,6 +48,14 @@ export async function createValidatedOrder(
   }
   if (input.items.length > 40) {
     return { ok: false, error: "El pedido supera el máximo de 40 productos." };
+  }
+  // El plan es el techo: sin Plan PRO no existen pedidos en mesa, ni por QR ni por el bot.
+  const restaurantCfg = await loadRestaurantConfig(env);
+  if (input.tipo === "mesa" && !planAllowsSection(restaurantCfg.plan, "tables")) {
+    return {
+      ok: false,
+      error: "Por el momento no hay pedidos en mesa. Ofrece domicilio o para recoger.",
+    };
   }
   if (input.tipo === "domicilio" && !input.direccion?.trim()) {
     return { ok: false, error: "Para pedidos a domicilio la dirección es obligatoria." };

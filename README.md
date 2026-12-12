@@ -33,6 +33,31 @@ Asistente omnicanal para restaurantes sobre **Cloudflare Workers** (Hono, D1, Du
 
 ---
 
+## Planes y bloqueo de funciones
+
+El producto se vende en tres planes. El plan es el **techo** de funciones y lo controla el proveedor
+(variable/secreto `PLAN`), no el panel del restaurante:
+
+| Plan | Incluye |
+|---|---|
+| `basico` | Chats, menú, pedidos a domicilio o para recoger, clientes, conocimiento, medios de pago y métricas |
+| `pro` | Todo lo anterior + **Mesas** (carta QR por mesa) y **Reservas** |
+| `plus` | Todo lo anterior + **Cocina Local** y **Cocina Oculta (KDS)** |
+
+- Una sección bloqueada se ve en el menú con su badge PRO/PLUS y candado, pero al entrar muestra una
+  vista bloqueada borrosa **sin datos reales**. Aplica a todos los usuarios, incluido el Super Admin.
+- Las acciones (`POST`) de una sección bloqueada responden `403`, y las rutas públicas asociadas
+  (`/mesa/:id`, `/cocina/*`) quedan cerradas.
+- El agente solo recibe las tools y el prompt de lo que el plan incluye: sin Plan PRO no ofrece
+  reservas ni pedidos en mesa, y responde que por el momento no se toman reservas.
+- Los **permisos por usuario** siguen existiendo, pero solo reparten el acceso dentro de lo que el
+  plan ya incluye; no pueden desbloquear una sección de un plan superior.
+
+Para cambiar de plan: `npx wrangler secret put PLAN` con el valor `basico`, `pro` o `plus`
+(o la variable `PLAN` en `wrangler.toml`). No requiere cambios de código.
+
+---
+
 ## Instalación local y pruebas
 
 ```bash

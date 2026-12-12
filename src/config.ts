@@ -1,5 +1,6 @@
 import type { Env } from "./env";
 import { normalizeTimezone } from "./timezone";
+import { maskLockedWording, normalizePlan, planAllowsSection, type PlanId } from "./plans";
 import { Db } from "./db/client";
 import {
   DEFAULT_WEEKLY_SCHEDULE,
@@ -30,6 +31,8 @@ export const TONE_DESCRIPTIONS: Record<TonePreset, string> = {
 export interface RestaurantConfig {
   restaurantName: string;
   botName: string;
+  /** Plan comercial contratado. Techo de funciones que controla el proveedor. */
+  plan: PlanId;
   tone: string;
   tonePreset: TonePreset;
   messageStyle: MessageStyle;
@@ -97,6 +100,7 @@ function clampFloat(raw: string | undefined, fallback: number, min: number, max:
 
 export async function loadRestaurantConfig(env: Env): Promise<RestaurantConfig> {
   const raw = await new SettingsRepo(new Db(env.DB)).getAll();
+  const plan = normalizePlan(env.PLAN);
   const restaurantName = raw[SETTING_KEYS.RESTAURANT_NAME]?.trim() || env.RESTAURANT_NAME || "Nuestro Restaurante";
   const botName = raw[SETTING_KEYS.BOT_NAME]?.trim() || env.BOT_NAME || `Asistente de ${restaurantName}`;
   const address = raw[SETTING_KEYS.ADDRESS]?.trim() || "Calle Principal #10-20";
@@ -123,6 +127,7 @@ export async function loadRestaurantConfig(env: Env): Promise<RestaurantConfig> 
   return {
     restaurantName,
     botName,
+    plan,
     tone: raw[SETTING_KEYS.TONE]?.trim() || TONE_DESCRIPTIONS[tonePreset],
     tonePreset,
     messageStyle,
@@ -132,7 +137,9 @@ export async function loadRestaurantConfig(env: Env): Promise<RestaurantConfig> 
     handoffKeywordsList,
     superpowers: {
       orders: raw[SETTING_KEYS.POWER_ORDERS] !== "0",
-      reservations: raw[SETTING_KEYS.POWER_RESERVATIONS] !== "0",
+      // El plan manda sobre el interruptor del panel: sin Plan PRO no hay reservas.
+      reservations:
+        planAllowsSection(plan, "reservations") && raw[SETTING_KEYS.POWER_RESERVATIONS] !== "0",
       payments: raw[SETTING_KEYS.POWER_PAYMENTS] !== "0",
       media: raw[SETTING_KEYS.POWER_MEDIA] !== "0",
       handoff: raw[SETTING_KEYS.POWER_HANDOFF] !== "0",
@@ -158,9 +165,11 @@ export async function loadRestaurantConfig(env: Env): Promise<RestaurantConfig> 
     instantFirstReply: raw[SETTING_KEYS.INSTANT_FIRST_REPLY] !== "0",
     dailyTurnCap: clampInt(raw[SETTING_KEYS.DAILY_TURN_CAP], 50, 5, 500),
     takeoverMinutes: clampInt(raw[SETTING_KEYS.TAKEOVER_MINUTES], 60, 5, 1440),
-    optOutMessage:
+    optOutMessage: maskLockedWording(
       raw[SETTING_KEYS.OPT_OUT_MESSAGE]?.trim() ||
-      "Entendido, no te enviaremos más mensajes automáticos. Cuando quieras volver a pedir o reservar, escríbenos por aquí. ¡Que tengas un excelente día!",
+        "Entendido, no te enviaremos más mensajes automáticos. Cuando quieras volver a pedir, escríbenos por aquí. ¡Que tengas un excelente día!",
+      plan,
+    ),
     reviewUrl: raw[SETTING_KEYS.REVIEW_URL]?.trim() || "",
     followupEnabled: raw[SETTING_KEYS.FOLLOWUP_ENABLED] === "1",
     surveyEnabled: raw[SETTING_KEYS.SURVEY_ENABLED] === "1",

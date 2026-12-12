@@ -23,8 +23,10 @@ import { hitRateLimit } from "./db/rateLimit";
 import { getClientIp } from "./request";
 import type { IncomingMessage } from "./channels/types";
 import { renderPrivacyPage } from "./public/privacy";
+import { renderPublicLockedPage } from "./public/locked";
 import { renderPaymentCardPage } from "./public/paymentCard";
 import { renderTableMenuPage } from "./public/tableMenu";
+import { planAllowsSection } from "./plans";
 import { PaymentsRepo, decodeDataUrl } from "./db/payments";
 import { TablesRepo } from "./db/tables";
 import { MenuRepo } from "./db/menu";
@@ -145,12 +147,24 @@ app.get("/menu", async (c) => {
 
 // ── Carta Pública QR por Mesa (/mesa/:tableId) ───────────────────────────────
 app.get("/mesa/:tableId", async (c) => {
+  const cfg = await loadRestaurantConfig(c.env);
+  if (!planAllowsSection(cfg.plan, "tables")) {
+    return c.html(
+      renderPublicLockedPage({
+        restaurantName: cfg.restaurantName,
+        title: "Carta por mesa",
+        message:
+          "La carta digital con código QR por mesa está disponible en el Plan PRO. Por ahora puedes pedir a domicilio o para recoger.",
+        requiredPlan: "pro",
+      }),
+      404,
+    );
+  }
   const db = new Db(c.env.DB);
   const table = await new TablesRepo(db).getById(c.req.param("tableId"));
   if (!table || table.status === "inactiva") {
     return c.text("Mesa no encontrada o inactiva", 404);
   }
-  const cfg = await loadRestaurantConfig(c.env);
   const menuItems = await new MenuRepo(db).listAvailableCached(true);
   const paymentsRepo = new PaymentsRepo(db);
   await paymentsRepo.ensureDefaults();
@@ -170,6 +184,13 @@ app.get("/mesa/:tableId", async (c) => {
 });
 
 app.post("/mesa/:tableId/order", async (c) => {
+  const cfg = await loadRestaurantConfig(c.env);
+  if (!planAllowsSection(cfg.plan, "tables")) {
+    return c.json(
+      { ok: false, error: "La carta por mesa está disponible en el Plan PRO." },
+      404,
+    );
+  }
   const db = new Db(c.env.DB);
   const table = await new TablesRepo(db).getById(c.req.param("tableId"));
   if (!table || table.status === "inactiva") {

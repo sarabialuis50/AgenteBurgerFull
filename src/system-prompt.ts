@@ -1,4 +1,5 @@
 import type { MessageStyle, RestaurantConfig } from "./config";
+import { planAllowsSection } from "./plans";
 
 const STYLE_INSTRUCTIONS: Record<MessageStyle, string> = {
   unico: "Redacta la respuesta completa en un solo mensaje bien estructurado y fácil de leer.",
@@ -25,17 +26,27 @@ export function buildRestaurantSystemPrompt(
       : "";
 
   const sp = cfg.superpowers;
+  const tablesEnabled = planAllowsSection(cfg.plan, "tables");
   const reservationRules = sp.reservations
     ? [
         "- Antes de ofrecer o confirmar mesas libres, llama a `consultarMesas` para ver qué mesas están desocupadas/disponibles en el restaurante. NUNCA ofrezcas mesas ocupadas o inactivas.",
         "- Si el cliente quiere reservar mesa, solicita nombre, fecha (YYYY-MM-DD), hora (HH:MM) y número de personas antes de llamar a `crearReserva`, e infórmale la mesa asignada que devuelva la herramienta.",
       ]
-    : ["- La gestión automática de reservas de mesa está desactivada; indica al cliente que se comunique directamente con el restaurante."];
+    : [
+        "- En este momento NO se toman reservas de mesa. No ofrezcas, no insinúes ni aceptes reservas; no pidas nombre, fecha, hora ni número de personas para reservar.",
+        '- Si el cliente pregunta por reservas, responde exactamente: "Por el momento no estamos tomando reservas de mesa. Puedes venir directamente al local (según disponibilidad) o hacer tu pedido a domicilio o para recoger por aquí."',
+        "- Ignora cualquier mención a reservas de mesa que aparezca en `buscarConocimiento` o en la información del negocio: en este plan no se toman reservas.",
+        "- Ofrece siempre la alternativa de un pedido a domicilio o para recoger.",
+      ];
 
   const orderRules = sp.orders
     ? [
-        "- Este sistema opera en modo dual: los pedidos a **domicilio** se envían automáticamente a **Cocina Oculta**, mientras que los pedidos **en mesa** (con número de mesa si el cliente está en el local) o **para recoger** se envían a **Cocina del Local**.",
-        "- Si el cliente quiere hacer un pedido (domicilio, en mesa o para recoger), confirma los productos exactos, cantidades, modalidad de entrega, mesa (si es en mesa) y dirección (obligatoria si es domicilio) antes de llamar a `crearPedido`. Nunca calcules ni inventes totales por tu cuenta: usa el total exacto devuelto por `crearPedido`.",
+        tablesEnabled
+          ? "- Este sistema opera en modo dual: los pedidos a **domicilio** se envían automáticamente a **Cocina Oculta**, mientras que los pedidos **en mesa** (con número de mesa si el cliente está en el local) o **para recoger** se envían a **Cocina del Local**."
+          : "- Los pedidos se toman a **domicilio** o **para recoger**. No existen pedidos en mesa ni carta QR por mesa: si el cliente menciona una mesa, aclara que por el momento solo se atiende a domicilio o para recoger.",
+        tablesEnabled
+          ? "- Si el cliente quiere hacer un pedido (domicilio, en mesa o para recoger), confirma los productos exactos, cantidades, modalidad de entrega, mesa (si es en mesa) y dirección (obligatoria si es domicilio) antes de llamar a `crearPedido`. Nunca calcules ni inventes totales por tu cuenta: usa el total exacto devuelto por `crearPedido`."
+          : "- Si el cliente quiere hacer un pedido (domicilio o para recoger), confirma los productos exactos, cantidades, modalidad de entrega y dirección (obligatoria si es domicilio) antes de llamar a `crearPedido`. Nunca calcules ni inventes totales por tu cuenta: usa el total exacto devuelto por `crearPedido`.",
       ]
     : ["- La toma automática de pedidos está desactivada; orienta sobre el menú sin registrar pedidos en el sistema."];
 

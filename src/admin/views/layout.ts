@@ -1,5 +1,6 @@
 import { escapeHtml } from "../../public/privacy";
 import { userCan, type AdminSessionUser } from "../permissions";
+import { normalizePlan, planAllowsSection, type PlanId } from "../../plans";
 
 export type AdminTab =
   | "overview"
@@ -161,6 +162,7 @@ export function renderAdminLayout(opts: {
   title: string;
   activeTab: AdminTab;
   restaurantName: string;
+  plan?: PlanId;
   body: string;
   extraHead?: string;
   botActive?: boolean;
@@ -169,10 +171,13 @@ export function renderAdminLayout(opts: {
   const botDisplayName = `${opts.restaurantName} Bot`;
   const crumb = findBreadcrumb(opts.activeTab, opts.title);
   const isBotOnline = opts.botActive !== false;
+  const plan = normalizePlan(opts.plan);
   const can = (sec: string) => userCan(opts.user, sec);
+  const planAllows = (sec: string) => planAllowsSection(plan, sec);
 
   const renderItem = (item: NavItem, bold = false) => {
     const active = item.id === opts.activeTab;
+    const locked = !planAllows(String(item.id));
     const cls = active
       ? "bg-orange-500/15 text-orange-400 border-l-2 border-orange-500 font-semibold"
       : `text-stone-300 hover:bg-stone-800/70 hover:text-stone-100 border-l-2 border-transparent ${bold ? "font-semibold" : "font-medium"}`;
@@ -184,11 +189,17 @@ export function renderAdminLayout(opts: {
           : item.badge === "Basic +"
             ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider leading-none bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">Basic +</span>`
             : "";
-    return `<a href="${item.href}"${item.external ? ' target="_blank"' : ""} title="${escapeHtml(item.label)}" class="flex items-center gap-2.5 px-3 py-1.5 rounded-r-lg text-[13px] transition ${cls}">
+    return `<a href="${item.href}"${item.external && !locked ? ' target="_blank"' : ""} title="${escapeHtml(item.label)}${locked ? " (bloqueado por tu plan)" : ""}" class="flex items-center gap-2.5 px-3 py-1.5 rounded-r-lg text-[13px] transition ${cls} ${locked ? "opacity-65" : ""}">
       <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0 ${active ? "text-orange-400" : "text-stone-400"}"></i>
       <span class="truncate sidebar-label">${escapeHtml(item.label)}</span>
       ${badgeHtml ? `<span class="sidebar-badge inline-flex items-center">${badgeHtml}</span>` : ""}
-      ${item.external ? '<span class="ml-auto text-[10px] text-stone-500 shrink-0 sidebar-badge">↗</span>' : ""}
+      ${
+        locked
+          ? '<i data-lucide="lock" class="ml-auto w-3 h-3 text-stone-500 shrink-0 sidebar-badge"></i>'
+          : item.external
+            ? '<span class="ml-auto text-[10px] text-stone-500 shrink-0 sidebar-badge">↗</span>'
+            : ""
+      }
     </a>`;
   };
 
@@ -213,7 +224,7 @@ export function renderAdminLayout(opts: {
 
   const canHandoffNotif = can("conversations") || can("overview");
   const canOrdersNotif = can("orders");
-  const canReservationsNotif = can("reservations");
+  const canReservationsNotif = can("reservations") && planAllows("reservations");
   const canAnyNotif = canHandoffNotif || canOrdersNotif || canReservationsNotif;
 
   const profileTitle = opts.user ? opts.user.displayName : botDisplayName;
@@ -227,7 +238,8 @@ export function renderAdminLayout(opts: {
 
   const refreshTab = String(opts.activeTab);
   const showRefreshBtn =
-    refreshTab === "orders" || refreshTab === "tables" || refreshTab === "reservations";
+    (refreshTab === "orders" || refreshTab === "tables" || refreshTab === "reservations") &&
+    planAllows(refreshTab);
   const refreshTitle =
     refreshTab === "orders"
       ? "Actualizar estado de pedidos"
