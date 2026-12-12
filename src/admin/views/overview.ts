@@ -49,7 +49,7 @@ export function renderOverviewView(stats: OverviewStats): string {
     {
       label: "Pedidos pendientes",
       val: String(stats.pendingOrders),
-      sub: `Oculta ${stats.pendingOculta} · Local ${stats.pendingLocal}`,
+      sub: `Domicilio ${stats.pendingOculta} · Local ${stats.pendingLocal}`,
       icon: "clock-alert",
       accent: "text-orange-400 bg-orange-500/15 border-orange-500/30",
       href: "/admin/orders",

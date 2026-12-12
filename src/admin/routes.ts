@@ -1582,7 +1582,7 @@ adminApp.get("/notifications/feed", async (c) => {
       kind: "order",
       title: `Nuevo pedido #${o.id.slice(0, 6)} · $${Math.round(o.total).toLocaleString("es-CO")}`,
       subtitle: `${o.customer_name || o.table_name || "Cliente"} · ${modeLabel}`,
-      badge: o.kitchen_station === "cocina_local" ? "Cocina Local" : "Cocina Oculta",
+      badge: o.kitchen_station === "cocina_local" ? "Local" : "Domicilio",
       href: "/admin/orders",
       createdAt: o.created_at,
     };

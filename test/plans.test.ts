@@ -253,6 +253,20 @@ describe("Planes: configuración del agente y rutas", () => {
     expect(html).toContain('href="/cocina/oculta" target="_blank"');
   });
 
+  it("en Pedidos usa Domicilios/Local en lugar de las cocinas", async () => {
+    const headers = authHeaders(ctx.env.DASHBOARD_PASSWORD);
+    const res = await app.fetch(
+      new Request("http://localhost/admin/orders", { headers }),
+      basicEnv() as any,
+    );
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain(">Domicilios</a>");
+    expect(html).toContain(">Local</a>");
+    expect(html).toContain("Modalidad / Entrega");
+    expect(html).not.toContain("Todas las sedes");
+  });
+
   it("bloquea las rutas PRO/Premium para el admin y para acciones POST", async () => {
     const headers = authHeaders(ctx.env.DASHBOARD_PASSWORD);
     const env = basicEnv() as any;

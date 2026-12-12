@@ -83,11 +83,11 @@ export function renderOrdersView(
       const isLocal = o.kitchen_station === "cocina_local";
       const stationBadge = isLocal
         ? `<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-semibold">Local${o.table_name ? ` · ${escapeHtml(o.table_name)}` : ""}</span>`
-        : `<span class="px-2 py-0.5 rounded bg-orange-500/15 text-orange-300 border border-orange-500/30 text-[10px] font-semibold">Cocina Oculta</span>`;
+        : `<span class="px-2 py-0.5 rounded bg-orange-500/15 text-orange-300 border border-orange-500/30 text-[10px] font-semibold">Domicilio</span>`;
       const deliveryBadge =
-        o.delivery_type === "mesa"
-          ? ""
-          : `<span class="px-2 py-0.5 rounded bg-stone-800 uppercase text-[10px]">${escapeHtml(o.delivery_type)}</span>`;
+        o.delivery_type === "recoger"
+          ? `<span class="px-2 py-0.5 rounded bg-stone-800 uppercase text-[10px]">recoger</span>`
+          : "";
       const clientTitle = o.customer_phone
         ? `${escapeHtml(o.customer_name || "Cliente")} - ${escapeHtml(o.customer_phone)}`
         : escapeHtml(o.customer_name || "Cliente");
@@ -130,9 +130,9 @@ export function renderOrdersView(
     .join("");
 
   const kitchenTabs = [
-    { id: "all", label: "Todas las sedes" },
-    { id: "cocina_oculta", label: "Cocina Oculta" },
-    { id: "cocina_local", label: "Cocina Local" },
+    { id: "all", label: "Todos" },
+    { id: "cocina_oculta", label: "Domicilios" },
+    { id: "cocina_local", label: "Local" },
   ];
 
   const statusSelectStyles = JSON.stringify(
@@ -181,7 +181,7 @@ export function renderOrdersView(
           <tr class="border-b border-stone-800 text-xs uppercase text-stone-400">
             <th class="py-3 px-3">Cliente</th>
             <th class="py-3 px-3">Productos</th>
-            <th class="py-3 px-3">Sede / Entrega</th>
+            <th class="py-3 px-3">Modalidad / Entrega</th>
             <th class="py-3 px-3">Total</th>
             <th class="py-3 px-3">Estado</th>
           </tr>
