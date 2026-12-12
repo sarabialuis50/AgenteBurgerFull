@@ -17,12 +17,12 @@ const STATUS_STYLE: Record<
 > = {
   nuevo: {
     pillIdle: "bg-orange-500/15 border-orange-500/45 text-orange-200 hover:bg-orange-500/30",
-    pillActive: "bg-orange-500 border-orange-400 text-stone-950 font-semibold shadow-sm",
-    selectCls: "bg-orange-500/20 border-orange-500/60 text-orange-200 hover:bg-orange-500/30 font-semibold",
-    optionBg: "#431407",
-    bg: "rgba(249, 115, 22, 0.22)",
-    border: "rgba(249, 115, 22, 0.8)",
-    text: "#fed7aa",
+    pillActive: "bg-amber-400 border-amber-300 text-stone-950 font-bold shadow-sm",
+    selectCls: "bg-amber-400/20 border-amber-400/60 text-amber-200 hover:bg-amber-400/30 font-semibold",
+    optionBg: "#451a03",
+    bg: "rgba(251, 191, 36, 0.22)",
+    border: "rgba(251, 191, 36, 0.85)",
+    text: "#fde68a",
   },
   preparando: {
     pillIdle: "bg-indigo-500/15 border-indigo-500/45 text-indigo-200 hover:bg-indigo-500/30",
@@ -142,7 +142,7 @@ export function renderOrdersView(
     {
       id: "cocina_oculta",
       label: "Domicilios",
-      activeCls: "bg-orange-600 border-orange-500 text-white font-semibold shadow-sm",
+      activeCls: "bg-amber-400 border-amber-300 text-stone-950 font-bold shadow-sm",
       idleCls: "bg-orange-500/10 border-orange-500/30 text-orange-200 hover:bg-orange-500/20",
     },
     {

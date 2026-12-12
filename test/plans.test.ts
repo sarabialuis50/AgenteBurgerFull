@@ -273,13 +273,19 @@ describe("Planes: configuración del agente y rutas", () => {
       new Request("http://localhost/admin/orders?kitchen=cocina_oculta", { headers }),
       basicEnv() as any,
     );
-    expect(await domicilios.text()).toContain("bg-orange-600 border-orange-500");
+    expect(await domicilios.text()).toContain("bg-amber-400 border-amber-300");
 
     const local = await app.fetch(
       new Request("http://localhost/admin/orders?kitchen=cocina_local", { headers }),
       basicEnv() as any,
     );
     expect(await local.text()).toContain("bg-emerald-600 border-emerald-500");
+
+    const nuevo = await app.fetch(
+      new Request("http://localhost/admin/orders?status=nuevo", { headers }),
+      basicEnv() as any,
+    );
+    expect(await nuevo.text()).toContain("bg-amber-400 border-amber-300");
   });
 
   it("bloquea las rutas PRO/Premium para el admin y para acciones POST", async () => {
