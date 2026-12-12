@@ -1431,7 +1431,7 @@ adminApp.get("/ai-analytics", async (c) => {
       botActive: cfg.botActive,
       user: getCurrentAdminUser(c),
       extraHead: AI_ANALYTICS_HEAD,
-      body: renderAiAnalyticsView(data, tab),
+      body: renderAiAnalyticsView(data, tab, cfg.plan),
     }),
   );
 });

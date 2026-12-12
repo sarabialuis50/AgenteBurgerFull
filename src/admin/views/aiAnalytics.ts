@@ -1,4 +1,5 @@
 import { escapeHtml } from "../../public/privacy";
+import { normalizePlan, planAllowsSection, type PlanId } from "../../plans";
 import {
   formatMoneyCop,
   type AiAnalyticsData,
@@ -58,7 +59,29 @@ function kpiCard(opts: {
   subtitle: string;
   icon: string;
   iconBg: string;
+  locked?: boolean;
+  badge?: "Pro" | "Plus";
 }): string {
+  if (opts.locked) {
+    const badge = opts.badge ?? "Pro";
+    return `<div class="bg-stone-900 border border-stone-800 rounded-2xl p-4 flex items-start justify-between gap-3 opacity-80">
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-stone-400 truncate">${escapeHtml(opts.title)}</span>
+          <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider leading-none border shrink-0 ${
+            badge === "Plus"
+              ? "bg-[#00d9ff]/20 text-[#5ceeff] border-[#00d9ff]/40"
+              : "bg-orange-500/20 text-orange-300 border-orange-500/40"
+          }">${badge}</span>
+        </div>
+        <div class="text-2xl font-bold text-stone-500 mt-1.5 font-mono truncate">00</div>
+        <div class="text-[11px] text-stone-500 mt-1 truncate">Disponible en Plan ${badge === "Plus" ? "PLUS" : "PRO"}</div>
+      </div>
+      <div class="w-10 h-10 rounded-xl bg-stone-800/60 border border-stone-700 text-stone-400 flex items-center justify-center shrink-0">
+        <i data-lucide="lock" class="w-5 h-5"></i>
+      </div>
+    </div>`;
+  }
   return `<div class="bg-stone-900 border border-stone-800 rounded-2xl p-4 flex items-start justify-between gap-3 hover:border-stone-700 transition">
     <div class="min-w-0">
       <div class="text-[10px] font-bold uppercase tracking-wider text-stone-400">${escapeHtml(opts.title)}</div>
@@ -71,9 +94,14 @@ function kpiCard(opts: {
   </div>`;
 }
 
-export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = "ejecutivo"): string {
+export function renderAiAnalyticsView(
+  data: AiAnalyticsData,
+  activeTab: BiTab = "ejecutivo",
+  plan?: PlanId,
+): string {
   const fmt = (v: number) => formatMoneyCop(v, data.currency);
   const { kpis } = data;
+  const tablesLocked = !planAllowsSection(normalizePlan(plan), "tables");
 
   const periods: { id: BiPeriod; label: string }[] = [
     { id: "today", label: "Hoy" },
@@ -131,6 +159,18 @@ export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = 
   // Origin channels progress rows (social + QR en Mesa)
   const socialRowsHtml = data.socialChannels
     .map((ch) => {
+      if (tablesLocked && ch.channel === "qr_mesa") {
+        return `<div class="space-y-1.5 opacity-80">
+          <div class="flex items-center justify-between text-xs gap-2">
+            <span class="font-semibold text-stone-400 flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-stone-600 shrink-0"></span>
+              <span class="truncate">QR en Mesa</span>
+              <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider leading-none border bg-orange-500/20 text-orange-300 border-orange-500/40 shrink-0">Pro</span>
+            </span>
+            <span class="text-[11px] text-stone-500 shrink-0">Disponible en Plan PRO</span>
+          </div>
+        </div>`;
+      }
       const barPct = Math.max(ch.percentRevenue, ch.orders > 0 || ch.conversations > 0 ? 6 : 0);
       const countText =
         ch.channel === "qr_mesa"
@@ -155,8 +195,11 @@ export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = 
     })
     .join("");
 
-  // Service channels legend
-  const serviceLegendHtml = data.serviceChannels
+  // Service channels legend (sin "En Mesa" cuando el plan no incluye mesas)
+  const visibleServiceChannels = tablesLocked
+    ? data.serviceChannels.filter((sc) => sc.key !== "mesa")
+    : data.serviceChannels;
+  const serviceLegendHtml = visibleServiceChannels
     .map(
       (sc) => `<div class="flex items-center justify-between text-xs">
         <span class="font-medium text-stone-300 flex items-center gap-2">
@@ -308,6 +351,28 @@ export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = 
       ? `${topChannel.label} lidera con ${topChannel.orders} pedido(s) y ${fmt(topChannel.revenue)} (${topChannel.percentRevenue}%).`
       : "Aún no hay pedidos ni conversaciones registradas en este período. Conecta canales o prueba el QR en Mesas.";
 
+  const headerSubtitle = tablesLocked
+    ? "Analítica unificada: Cocina Oculta (domicilios), Local Físico (recoger) y redes sociales."
+    : "Analítica unificada y por sede: Cocina Oculta (domicilios), Local Físico (QR en mesas, reservas y recoger) y redes sociales.";
+  const qrSuffix = tablesLocked ? "" : ` · ${kpis.pedidosQrMesa} por QR`;
+
+  const qrQuickChipsHtml = tablesLocked
+    ? ""
+    : `<button type="button" data-bi-prompt="¿Cuántos pedidos y ventas han entrado por QR en Mesas?" class="bi-prompt-chip px-2.5 py-1 rounded-lg bg-stone-950 hover:bg-orange-500/20 hover:text-orange-300 border border-stone-800 text-[11px] text-stone-300 whitespace-nowrap shrink-0 transition cursor-pointer">📱 Pedidos QR en Mesas</button>
+            <button type="button" data-bi-prompt="¿Cómo va la ocupación de mesas y las reservas del local?" class="bi-prompt-chip px-2.5 py-1 rounded-lg bg-stone-950 hover:bg-orange-500/20 hover:text-orange-300 border border-stone-800 text-[11px] text-stone-300 whitespace-nowrap shrink-0 transition cursor-pointer">📅 Mesas y Reservas</button>`;
+
+  const qrRecommendationHtml = tablesLocked
+    ? ""
+    : `<div class="p-3 rounded-xl bg-purple-500/10 border border-purple-500/25 flex items-start gap-2.5">
+                  <i data-lucide="qr-code" class="w-4 h-4 text-purple-400 shrink-0 mt-0.5"></i>
+                  <div>
+                    <h4 class="text-xs font-bold text-purple-300">Carta QR en Mesas &amp; Venta Cruzada</h4>
+                    <p class="text-[11px] text-stone-300 leading-snug mt-0.5">
+                      Imprime los QR de tus ${kpis.mesasTotales} mesa(s) en Mesas → QR Mesa para recibir comandas directas en /cocina/local sin esperar al mesero.
+                    </p>
+                  </div>
+                </div>`;
+
   const clientPayload = {
     period: data.period,
     kitchenFilter: data.kitchenFilter,
@@ -315,7 +380,7 @@ export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = 
     currency: data.currency,
     restaurantName: data.restaurantName,
     dailyTrend: data.dailyTrend,
-    serviceChannels: data.serviceChannels,
+    serviceChannels: visibleServiceChannels,
     byCategory: data.byCategory,
     ledgerOrders: data.ledgerOrders,
     aiEngine: data.aiEngine,
@@ -339,9 +404,7 @@ export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = 
                 Motor Metabase BI · Dual (Cocina Oculta + Local)
               </span>
             </div>
-            <p class="text-stone-400 text-xs mt-1">
-              Analítica unificada y por sede: Cocina Oculta (domicilios), Local Físico (QR en mesas, reservas y recoger) y redes sociales.
-            </p>
+            <p class="text-stone-400 text-xs mt-1">${escapeHtml(headerSubtitle)}</p>
           </div>
         </div>
 
@@ -399,6 +462,8 @@ export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = 
             subtitle: `${kpis.reservasPeriodo} res. · ${kpis.comensalesReservados} com.`,
             icon: "armchair",
             iconBg: "bg-purple-500/15 text-purple-400 border border-purple-500/30",
+            locked: tablesLocked,
+            badge: "Pro",
           })}
         </div>
 
@@ -417,6 +482,8 @@ export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = 
             subtitle: `Ingresos QR: ${fmt(kpis.ventasQrMesa)}`,
             icon: "qr-code",
             iconBg: "bg-purple-500/15 text-purple-400 border border-purple-500/30",
+            locked: tablesLocked,
+            badge: "Pro",
           })}
           ${kpiCard({
             title: "Respuestas Bot & Costo",
@@ -482,6 +549,7 @@ export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = 
             </div>
             <div class="space-y-2">
               ${serviceLegendHtml}
+              ${tablesLocked ? '<p class="text-[10px] text-stone-500 pt-1">En Mesa y pedidos por QR: Plan PRO.</p>' : ""}
             </div>
           </div>
 
@@ -521,9 +589,9 @@ export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = 
             <p class="text-[11px] text-stone-500 mt-1">${kpis.pedidosOculta} pedido(s) a domicilio</p>
           </div>
           <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5">
-            <p class="text-[10px] font-bold uppercase tracking-wider text-cyan-400">(+) Local Físico (Mesas &amp; Recoger)</p>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-cyan-400">${tablesLocked ? "(+) Local Físico (Recoger)" : "(+) Local Físico (Mesas &amp; Recoger)"}</p>
             <p class="text-2xl font-mono font-bold text-cyan-300 mt-1">${escapeHtml(fmt(kpis.ventasLocal))}</p>
-            <p class="text-[11px] text-stone-500 mt-1">Mesa: ${escapeHtml(fmt(kpis.ventasMesa))} · Recoger: ${escapeHtml(fmt(kpis.ventasRecoger))} · QR: ${kpis.pedidosQrMesa}</p>
+            <p class="text-[11px] text-stone-500 mt-1">${tablesLocked ? `Recoger: ${escapeHtml(fmt(kpis.ventasRecoger))}` : `Mesa: ${escapeHtml(fmt(kpis.ventasMesa))} · Recoger: ${escapeHtml(fmt(kpis.ventasRecoger))} · QR: ${kpis.pedidosQrMesa}`}</p>
           </div>
           <div class="bg-stone-900 border border-stone-800 rounded-2xl p-5">
             <p class="text-[10px] font-bold uppercase tracking-wider text-rose-400">(-) Cancelados &amp; Costo IA</p>
@@ -671,10 +739,9 @@ export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = 
           <!-- Quick Suggestions -->
           <div class="px-3.5 py-2 border-t border-stone-800 bg-stone-900/90 flex gap-2 overflow-x-auto">
             <button type="button" data-bi-prompt="¿Cómo va el comparativo entre Cocina Oculta y el Local Físico?" class="bi-prompt-chip px-2.5 py-1 rounded-lg bg-stone-950 hover:bg-orange-500/20 hover:text-orange-300 border border-stone-800 text-[11px] text-stone-300 whitespace-nowrap shrink-0 transition cursor-pointer">📊 Cocina Oculta vs Local</button>
-            <button type="button" data-bi-prompt="¿Cuántos pedidos y ventas han entrado por QR en Mesas?" class="bi-prompt-chip px-2.5 py-1 rounded-lg bg-stone-950 hover:bg-orange-500/20 hover:text-orange-300 border border-stone-800 text-[11px] text-stone-300 whitespace-nowrap shrink-0 transition cursor-pointer">📱 Pedidos QR en Mesas</button>
+            ${qrQuickChipsHtml}
             <button type="button" data-bi-prompt="¿Cómo rinden WhatsApp, Instagram, Messenger, Telegram y Web?" class="bi-prompt-chip px-2.5 py-1 rounded-lg bg-stone-950 hover:bg-orange-500/20 hover:text-orange-300 border border-stone-800 text-[11px] text-stone-300 whitespace-nowrap shrink-0 transition cursor-pointer">💬 WhatsApp vs Instagram</button>
             <button type="button" data-bi-prompt="¿Cuáles son los platos más vendidos y más rentables del menú?" class="bi-prompt-chip px-2.5 py-1 rounded-lg bg-stone-950 hover:bg-orange-500/20 hover:text-orange-300 border border-stone-800 text-[11px] text-stone-300 whitespace-nowrap shrink-0 transition cursor-pointer">🍽️ Platos más Rentables</button>
-            <button type="button" data-bi-prompt="¿Cómo va la ocupación de mesas y las reservas del local?" class="bi-prompt-chip px-2.5 py-1 rounded-lg bg-stone-950 hover:bg-orange-500/20 hover:text-orange-300 border border-stone-800 text-[11px] text-stone-300 whitespace-nowrap shrink-0 transition cursor-pointer">📅 Mesas y Reservas</button>
             <button type="button" data-bi-prompt="¿Qué recomendaciones me das para subir la conversión y el ticket promedio?" class="bi-prompt-chip px-2.5 py-1 rounded-lg bg-stone-950 hover:bg-orange-500/20 hover:text-orange-300 border border-stone-800 text-[11px] text-stone-300 whitespace-nowrap shrink-0 transition cursor-pointer">📈 Subir Ticket y Conversión</button>
           </div>
 
@@ -754,20 +821,12 @@ export function renderAiAnalyticsView(data: AiAnalyticsData, activeTab: BiTab = 
                   <div>
                     <h4 class="text-xs font-bold text-amber-300">Balance Cocina Oculta &amp; Local</h4>
                     <p class="text-[11px] text-stone-300 leading-snug mt-0.5">
-                      Cocina Oculta suma ${escapeHtml(fmt(kpis.ventasOculta))} (${kpis.pedidosOculta} ped.) y Local suma ${escapeHtml(fmt(kpis.ventasLocal))} (${kpis.pedidosLocal} ped. · ${kpis.pedidosQrMesa} por QR).
+                      Cocina Oculta suma ${escapeHtml(fmt(kpis.ventasOculta))} (${kpis.pedidosOculta} ped.) y Local suma ${escapeHtml(fmt(kpis.ventasLocal))} (${kpis.pedidosLocal} ped.${qrSuffix}).
                     </p>
                   </div>
                 </div>
 
-                <div class="p-3 rounded-xl bg-purple-500/10 border border-purple-500/25 flex items-start gap-2.5">
-                  <i data-lucide="qr-code" class="w-4 h-4 text-purple-400 shrink-0 mt-0.5"></i>
-                  <div>
-                    <h4 class="text-xs font-bold text-purple-300">Carta QR en Mesas &amp; Venta Cruzada</h4>
-                    <p class="text-[11px] text-stone-300 leading-snug mt-0.5">
-                      Imprime los QR de tus ${kpis.mesasTotales} mesa(s) en Mesas → QR Mesa para recibir comandas directas en /cocina/local sin esperar al mesero.
-                    </p>
-                  </div>
-                </div>
+                ${qrRecommendationHtml}
               </div>
             </div>
 

@@ -173,6 +173,35 @@ describe("Planes: configuración del agente y rutas", () => {
     expect(html).not.toContain("Disponible en Plan PRO");
   });
 
+  it("bloquea y pone en cero Mesas, Reservas y QR en Análisis IA", async () => {
+    const headers = authHeaders(ctx.env.DASHBOARD_PASSWORD);
+    const res = await app.fetch(
+      new Request("http://localhost/admin/ai-analytics", { headers }),
+      basicEnv() as any,
+    );
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("Mesas &amp; Reservas");
+    expect(html).toContain("Pedidos QR en Mesas");
+    expect(html).toContain("Disponible en Plan PRO");
+    expect((html.match(/>00</g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect(html).toContain("En Mesa y pedidos por QR: Plan PRO.");
+    expect(html).not.toContain("📱 Pedidos QR en Mesas");
+    expect(html).not.toContain("Carta QR en Mesas");
+  });
+
+  it("con Plan PRO Análisis IA muestra las tarjetas y recomendaciones de QR", async () => {
+    const headers = authHeaders(ctx.env.DASHBOARD_PASSWORD);
+    const res = await app.fetch(
+      new Request("http://localhost/admin/ai-analytics", { headers }),
+      proEnv() as any,
+    );
+    const html = await res.text();
+    expect(html).toContain("📱 Pedidos QR en Mesas");
+    expect(html).toContain("Carta QR en Mesas");
+    expect(html).not.toContain("En Mesa y pedidos por QR: Plan PRO.");
+  });
+
   it("bloquea las rutas PRO/Premium para el admin y para acciones POST", async () => {
     const headers = authHeaders(ctx.env.DASHBOARD_PASSWORD);
     const env = basicEnv() as any;
