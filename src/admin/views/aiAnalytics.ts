@@ -399,7 +399,6 @@ export function renderAiAnalyticsView(
               <h1 class="text-xl sm:text-2xl font-bold text-stone-100 tracking-tight">
                 Análisis IA · Centro Contable &amp; Gerencial BI
               </h1>
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider leading-none bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 whitespace-nowrap">Basic +</span>
               <span class="px-2.5 py-0.5 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/30 text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
                 Motor Metabase BI · Dual (Cocina Oculta + Local)
               </span>

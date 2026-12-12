@@ -27,7 +27,7 @@ interface NavItem {
   href: string;
   icon: string;
   external?: boolean;
-  badge?: "Basic +" | "Pro" | "Plus";
+  badge?: "Pro" | "Plus";
 }
 
 interface NavSection {
@@ -68,7 +68,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { id: "costs", label: "Costos", href: "/admin/costs", icon: "receipt" },
       { id: "metrics", label: "Métricas", href: "/admin/metrics", icon: "bar-chart-3" },
-      { id: "ai-analytics", label: "Análisis IA", href: "/admin/ai-analytics", icon: "brain-circuit", badge: "Basic +" },
+      { id: "ai-analytics", label: "Análisis IA", href: "/admin/ai-analytics", icon: "brain-circuit" },
     ],
   },
   {
@@ -186,9 +186,7 @@ export function renderAdminLayout(opts: {
         ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider leading-none bg-[#00d9ff]/20 text-[#5ceeff] border border-[#00d9ff]/40 shrink-0">Plus</span>`
         : item.badge === "Pro"
           ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider leading-none bg-orange-500/20 text-orange-300 border border-orange-500/40 shrink-0">Pro</span>`
-          : item.badge === "Basic +"
-            ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider leading-none bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">Basic +</span>`
-            : "";
+          : "";
     return `<a href="${item.href}"${item.external && !locked ? ' target="_blank"' : ""} title="${escapeHtml(item.label)}${locked ? " (bloqueado por tu plan)" : ""}" class="flex items-center gap-2.5 px-3 py-1.5 rounded-r-lg text-[13px] transition ${cls} ${locked ? "opacity-65" : ""}">
       <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0 ${active ? "text-orange-400" : "text-stone-400"}"></i>
       <span class="truncate sidebar-label">${escapeHtml(item.label)}</span>
