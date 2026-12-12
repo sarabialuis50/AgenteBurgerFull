@@ -1,4 +1,12 @@
 import { escapeHtml } from "../../public/privacy";
+import {
+  PLAN_LABELS,
+  normalizePlan,
+  planAllowsSection,
+  planBadge,
+  sectionMinPlan,
+  type PlanId,
+} from "../../plans";
 
 export interface OverviewStats {
   conversationsToday: number;
@@ -18,6 +26,8 @@ export interface OverviewStats {
   recentTickets: { id: string; conversation_id: string; reason: string; created_at: number }[];
   /** Secciones visibles para el usuario actual (si no se indica, se asumen todas). */
   allowed?: (section: string) => boolean;
+  /** Plan del restaurante: las tarjetas de secciones no incluidas salen bloqueadas. */
+  plan?: PlanId;
 }
 
 interface OverviewCard {
@@ -33,6 +43,7 @@ interface OverviewCard {
 
 export function renderOverviewView(stats: OverviewStats): string {
   const can = stats.allowed ?? (() => true);
+  const plan = normalizePlan(stats.plan);
 
   const cards: OverviewCard[] = [
     {
@@ -113,6 +124,30 @@ export function renderOverviewView(stats: OverviewStats): string {
 
   const cardsHtml = cards
     .map((c) => {
+      const required = sectionMinPlan(c.section);
+      const lockedByPlan = !planAllowsSection(plan, c.section);
+      if (lockedByPlan) {
+        const requiredLabel = PLAN_LABELS[required ?? "pro"];
+        const badge = planBadge(required);
+        const badgeCls =
+          badge === "Plus"
+            ? "bg-[#00d9ff]/20 text-[#5ceeff] border-[#00d9ff]/40"
+            : "bg-orange-500/20 text-orange-300 border-orange-500/40";
+        return `<div class="bg-stone-900 border border-stone-800 rounded-xl p-4 flex items-start justify-between gap-3 opacity-80">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 text-xs text-stone-400 min-w-0">
+              <span class="truncate">${escapeHtml(c.label)}</span>
+              ${badge ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider leading-none border shrink-0 ${badgeCls}">${badge}</span>` : ""}
+            </div>
+            <div class="text-2xl font-bold text-stone-500 mt-1">00</div>
+            <div class="text-xs text-stone-500 mt-1 truncate">Disponible en Plan ${escapeHtml(requiredLabel)}</div>
+          </div>
+          <div class="w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 bg-stone-800/60 border-stone-700 text-stone-400">
+            <i data-lucide="lock" class="w-4 h-4"></i>
+          </div>
+        </div>`;
+      }
+
       const linkable = can(c.section);
       const tag = linkable ? "a" : "div";
       const hrefAttr = linkable ? ` href="${c.href}"` : "";

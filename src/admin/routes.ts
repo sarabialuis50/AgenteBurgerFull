@@ -275,6 +275,7 @@ adminApp.get("/overview", async (c) => {
         totalTables: counts?.totalTables ?? 0,
         recentTickets,
         allowed: (sec) => userCan(currentUser, sec),
+        plan: cfg.plan,
       }),
     }),
   );

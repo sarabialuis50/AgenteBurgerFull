@@ -6,6 +6,7 @@ import { buildRestaurantTools } from "../src/tools";
 import { createValidatedOrder } from "../src/tools/crearPedido";
 import { SettingsRepo, SETTING_KEYS } from "../src/db/settings";
 import { Db } from "../src/db/client";
+import { TablesRepo } from "../src/db/tables";
 import {
   lockedSections,
   maskLockedWording,
@@ -136,6 +137,40 @@ describe("Planes: configuración del agente y rutas", () => {
     });
     expect(res.ok).toBe(false);
     expect("error" in res ? res.error : "").toContain("no hay pedidos en mesa");
+  });
+
+  it("bloquea las tarjetas de Mesas y Reservas del Resumen en plan básico", async () => {
+    const headers = authHeaders(ctx.env.DASHBOARD_PASSWORD);
+    const res = await app.fetch(
+      new Request("http://localhost/admin/overview", { headers }),
+      basicEnv() as any,
+    );
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("Mesas libres");
+    expect(html).toContain("Reservas para hoy");
+    expect(html).toContain("Disponible en Plan PRO");
+    expect(html).toContain(">00<");
+    expect(html).not.toContain("ocupadas o reservadas");
+  });
+
+  it("con Plan PRO el Resumen vuelve a mostrar mesas y reservas reales", async () => {
+    const headers = authHeaders(ctx.env.DASHBOARD_PASSWORD);
+    await new TablesRepo(new Db(ctx.db)).create({
+      name: "Mesa 1",
+      zone: "Salón",
+      capacity: 4,
+      status: "disponible",
+      notes: "",
+      sort: 1,
+    });
+    const res = await app.fetch(
+      new Request("http://localhost/admin/overview", { headers }),
+      proEnv() as any,
+    );
+    const html = await res.text();
+    expect(html).toContain("ocupadas o reservadas");
+    expect(html).not.toContain("Disponible en Plan PRO");
   });
 
   it("bloquea las rutas PRO/Premium para el admin y para acciones POST", async () => {
