@@ -787,16 +787,6 @@ export function renderAiAnalyticsView(
                 <span class="text-lg font-mono font-bold text-stone-100">${escapeHtml(fmt(kpis.ticketPromedio))}</span>
                 <span class="text-[10px] text-stone-500 block mt-0.5">Por orden procesada</span>
               </div>
-              <div class="p-3 bg-stone-950/70 rounded-xl border border-stone-800">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Pedidos</span>
-                <span class="text-lg font-mono font-bold text-sky-400">${kpis.pedidosProcesados}</span>
-                <span class="text-[10px] text-stone-500 block mt-0.5">En el período</span>
-              </div>
-              <div class="p-3 bg-stone-950/70 rounded-xl border border-stone-800">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Ingresos</span>
-                <span class="text-lg font-mono font-bold text-emerald-400">${escapeHtml(fmt(kpis.ingresosNetos))}</span>
-                <span class="text-[10px] text-stone-500 block mt-0.5">Neto del período</span>
-              </div>
             </div>
 
             <div class="space-y-2.5 flex-1">
@@ -839,6 +829,30 @@ export function renderAiAnalyticsView(
                 </div>
 
                 ${qrRecommendationHtml}
+
+                <div class="p-3 rounded-xl bg-teal-500/10 border border-teal-500/25 flex items-start gap-2.5">
+                  <i data-lucide="utensils-crossed" class="w-4 h-4 text-teal-400 shrink-0 mt-0.5"></i>
+                  <div>
+                    <h4 class="text-xs font-bold text-teal-300">Plato Estrella</h4>
+                    <p class="text-[11px] text-stone-300 leading-snug mt-0.5">
+                      ${
+                        data.topDishes[0]
+                          ? `${escapeHtml(data.topDishes[0].name)} lidera con ${data.topDishes[0].units} unidad(es) y ${escapeHtml(fmt(data.topDishes[0].revenue))} en el período. Destácalo en el menú y en el agente.`
+                          : "Aún no hay ventas suficientes para calcular el plato estrella."
+                      }
+                    </p>
+                  </div>
+                </div>
+
+                <div class="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/25 flex items-start gap-2.5">
+                  <i data-lucide="users" class="w-4 h-4 text-indigo-400 shrink-0 mt-0.5"></i>
+                  <div>
+                    <h4 class="text-xs font-bold text-indigo-300">Clientes Frecuentes</h4>
+                    <p class="text-[11px] text-stone-300 leading-snug mt-0.5">
+                      ${kpis.clientesUnicos} cliente(s) único(s) en el período. Invítalos a repetir con cupones o combos personalizados.
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
 
