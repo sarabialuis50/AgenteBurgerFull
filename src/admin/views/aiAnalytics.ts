@@ -351,9 +351,8 @@ export function renderAiAnalyticsView(
       ? `${topChannel.label} lidera con ${topChannel.orders} pedido(s) y ${fmt(topChannel.revenue)} (${topChannel.percentRevenue}%).`
       : "Aún no hay pedidos ni conversaciones registradas en este período. Conecta canales o prueba el QR en Mesas.";
 
-  const headerSubtitle = tablesLocked
-    ? "Analítica unificada: Cocina Oculta (domicilios), Local Físico (recoger) y redes sociales."
-    : "Analítica unificada y por sede: Cocina Oculta (domicilios), Local Físico (QR en mesas, reservas y recoger) y redes sociales.";
+  const headerSubtitle =
+    "Analítica unificada de todo el negocio: contabilidad, operación, clientes y rendimiento del agente IA en un solo lugar.";
   const qrSuffix = tablesLocked ? "" : ` · ${kpis.pedidosQrMesa} por QR`;
 
   const qrQuickChipsHtml = tablesLocked
@@ -399,9 +398,6 @@ export function renderAiAnalyticsView(
               <h1 class="text-xl sm:text-2xl font-bold text-stone-100 tracking-tight">
                 Análisis IA · Centro Contable &amp; Gerencial BI
               </h1>
-              <span class="px-2.5 py-0.5 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/30 text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
-                Motor Metabase BI · Dual (Cocina Oculta + Local)
-              </span>
             </div>
             <p class="text-stone-400 text-xs mt-1">${escapeHtml(headerSubtitle)}</p>
           </div>

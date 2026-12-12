@@ -36,7 +36,7 @@ describe("Análisis IA · Centro Contable & Gerencial BI (Opción B Dual)", () =
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain("Análisis IA");
-    expect(html).toContain("Dual (Cocina Oculta + Local)");
+    expect(html).toContain("Analítica unificada de todo el negocio");
     expect(html).toContain("(+) Cocina Oculta (Domicilios)");
     expect(html).toContain("(+) Local Físico (Mesas &amp; Recoger)");
     expect(html).toContain("(=) Ingreso Neto Consolidado");
