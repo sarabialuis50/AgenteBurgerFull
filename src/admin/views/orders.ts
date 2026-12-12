@@ -16,13 +16,13 @@ const STATUS_STYLE: Record<
   }
 > = {
   nuevo: {
-    pillIdle: "bg-amber-500/15 border-amber-500/45 text-amber-200 hover:bg-amber-500/30",
-    pillActive: "bg-amber-500 border-amber-400 text-stone-950 font-semibold shadow-sm",
-    selectCls: "bg-amber-500/20 border-amber-500/60 text-amber-200 hover:bg-amber-500/30 font-semibold",
-    optionBg: "#451a03",
-    bg: "rgba(245, 158, 11, 0.22)",
-    border: "rgba(245, 158, 11, 0.8)",
-    text: "#fde68a",
+    pillIdle: "bg-orange-500/15 border-orange-500/45 text-orange-200 hover:bg-orange-500/30",
+    pillActive: "bg-orange-500 border-orange-400 text-stone-950 font-semibold shadow-sm",
+    selectCls: "bg-orange-500/20 border-orange-500/60 text-orange-200 hover:bg-orange-500/30 font-semibold",
+    optionBg: "#431407",
+    bg: "rgba(249, 115, 22, 0.22)",
+    border: "rgba(249, 115, 22, 0.8)",
+    text: "#fed7aa",
   },
   preparando: {
     pillIdle: "bg-indigo-500/15 border-indigo-500/45 text-indigo-200 hover:bg-indigo-500/30",
@@ -136,8 +136,8 @@ export function renderOrdersView(
     {
       id: "all",
       label: "Todos",
-      activeCls: "bg-amber-400 border-amber-300 text-stone-950 font-bold shadow-sm",
-      idleCls: "bg-amber-400/10 border-amber-400/30 text-amber-200 hover:bg-amber-400/20",
+      activeCls: "bg-orange-600 border-orange-500 text-white font-semibold shadow-sm",
+      idleCls: "bg-orange-500/10 border-orange-500/30 text-orange-200 hover:bg-orange-500/20",
     },
     {
       id: "cocina_oculta",

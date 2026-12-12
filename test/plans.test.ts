@@ -267,8 +267,7 @@ describe("Planes: configuración del agente y rutas", () => {
     expect(html).not.toContain("Todas las sedes");
     expect(html).toContain("text-orange-200");
     expect(html).toContain("text-emerald-200");
-    expect(html).toContain("text-amber-200");
-    expect(html).toContain("bg-amber-400 border-amber-300");
+    expect(html).toContain("bg-orange-600 border-orange-500");
 
     const domicilios = await app.fetch(
       new Request("http://localhost/admin/orders?kitchen=cocina_oculta", { headers }),
