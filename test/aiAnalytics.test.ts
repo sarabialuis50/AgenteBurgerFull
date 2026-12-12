@@ -43,7 +43,7 @@ describe("Análisis IA · Centro Contable & Gerencial BI (Opción B Dual)", () =
     expect(html).toContain("Pedidos QR en Mesas");
     expect(html).toContain("Balance Domicilios");
     expect(html).toContain("Domicilios vs Local");
-    expect(html).toContain("DeepSeek · deepseek-chat");
+    expect(html).toContain("Análisis contable, operativo y estratégico.");
     expect(html).toContain("animate-ping");
     expect(html).not.toContain("Auditoría en Vivo");
     expect(html).not.toContain("Operación sin Alertas");

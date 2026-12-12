@@ -907,7 +907,7 @@ export async function askAiConsultant(opts: {
   }
 
   const snapshot = buildAnalyticsSnapshot(data);
-  const systemPrompt = `Eres el Consultor IA & Auditor BI (impulsado por DeepSeek) de ${data.restaurantName}, con dos modalidades de venta:
+  const systemPrompt = `Eres el Consultor IA & Auditor BI de ${data.restaurantName}, con dos modalidades de venta:
 - Domicilios: pedidos a domicilio captados por WhatsApp, Instagram, Messenger, Telegram y Web.
 - Local: pedidos para recoger (y en mesa cuando el plan lo incluye), además de mesas y reservas cuando estén habilitadas.
 Responde en español de forma clara, ejecutiva, accionable y concisa (máximo 180 palabras), usando viñetas cuando ayude.

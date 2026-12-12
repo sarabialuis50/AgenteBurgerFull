@@ -110,10 +110,30 @@ export function renderAiAnalyticsView(
     { id: "all", label: "Todo" },
   ];
 
-  const kitchens: { id: BiKitchenFilter; label: string }[] = [
-    { id: "all", label: "Todas" },
-    { id: "cocina_oculta", label: "Domicilios" },
-    { id: "cocina_local", label: "Local" },
+  const kitchens: {
+    id: BiKitchenFilter;
+    label: string;
+    activeCls: string;
+    idleCls: string;
+  }[] = [
+    {
+      id: "all",
+      label: "Todas",
+      activeCls: "bg-orange-600 border-orange-500 text-white font-bold shadow",
+      idleCls: "bg-orange-500/10 border-orange-500/30 text-orange-200 hover:bg-orange-500/20",
+    },
+    {
+      id: "cocina_oculta",
+      label: "Domicilios",
+      activeCls: "bg-amber-400 border-amber-300 text-stone-950 font-bold shadow",
+      idleCls: "bg-orange-500/10 border-orange-500/30 text-orange-200 hover:bg-orange-500/20",
+    },
+    {
+      id: "cocina_local",
+      label: "Local",
+      activeCls: "bg-emerald-600 border-emerald-500 text-white font-bold shadow",
+      idleCls: "bg-emerald-500/10 border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/20",
+    },
   ];
 
   const tabs: { id: BiTab; label: string; icon: string }[] = [
@@ -136,10 +156,8 @@ export function renderAiAnalyticsView(
   const kitchenButtonsHtml = kitchens
     .map((k) => {
       const isActive = data.kitchenFilter === k.id;
-      const cls = isActive
-        ? "bg-emerald-500 text-stone-950 font-bold shadow"
-        : "text-stone-400 hover:text-stone-100 hover:bg-stone-800";
-      return `<a href="/admin/ai-analytics?period=${data.period}&kitchen=${k.id}&tab=${activeTab}" data-kitchen-link="${k.id}" class="px-3 py-1.5 rounded-lg text-[11px] uppercase tracking-wider transition whitespace-nowrap ${cls}">${k.label}</a>`;
+      const cls = isActive ? k.activeCls : k.idleCls;
+      return `<a href="/admin/ai-analytics?period=${data.period}&kitchen=${k.id}&tab=${activeTab}" data-kitchen-link="${k.id}" class="px-3 py-1.5 rounded-lg border text-[11px] uppercase tracking-wider transition whitespace-nowrap ${cls}">${k.label}</a>`;
     })
     .join("");
 
@@ -382,7 +400,6 @@ export function renderAiAnalyticsView(
     serviceChannels: visibleServiceChannels,
     byCategory: data.byCategory,
     ledgerOrders: data.ledgerOrders,
-    aiEngine: data.aiEngine,
   };
 
   return `
@@ -700,7 +717,7 @@ export function renderAiAnalyticsView(
       <!-- TAB 4: CONSULTOR & ASESOR IA                                      -->
       <!-- ================================================================= -->
       <section data-bi-panel="consultor" class="${activeTab === "consultor" ? "" : "hidden"} grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- Left: Interactive AI Consultant Chat (Exclusivo DeepSeek) -->
+        <!-- Left: Interactive AI Consultant Chat -->
         <div class="lg:col-span-7 xl:col-span-8 flex flex-col h-[660px] bg-stone-900 rounded-2xl border border-stone-800 overflow-hidden">
           <div class="px-5 py-3.5 h-[68px] shrink-0 border-b border-orange-500/20 flex items-center justify-between bg-gradient-to-r from-orange-600/90 via-amber-600/85 to-orange-700/90 text-white">
             <div class="flex items-center gap-3 min-w-0">
@@ -710,24 +727,14 @@ export function renderAiAnalyticsView(
               <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-nowrap">
                   <h3 class="font-bold text-sm truncate">Consultor IA &amp; Auditor de Negocio</h3>
-                  <span class="px-2 py-0.5 rounded-full bg-black/30 border border-white/25 text-[9px] font-bold uppercase whitespace-nowrap shrink-0">DeepSeek · ${escapeHtml(data.aiEngine.model)}</span>
                 </div>
-                <p class="text-[11px] text-orange-100 truncate">Motor DeepSeek exclusivo para BI contable, rentabilidad y conversión.</p>
+                <p class="text-[11px] text-orange-100 truncate">Análisis contable, operativo y estratégico.</p>
               </div>
             </div>
             <button type="button" id="bi-chat-reset" title="Reiniciar chat" class="p-2 rounded-lg text-white/80 hover:text-white hover:bg-white/15 transition cursor-pointer shrink-0">
               <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
             </button>
           </div>
-
-          ${
-            !data.aiEngine.configured
-              ? `<div class="px-4 py-2 bg-sky-500/10 border-b border-sky-500/25 flex items-center justify-between gap-2 text-[11px] text-sky-200 shrink-0">
-                  <span class="truncate">Motor <strong>DeepSeek (${escapeHtml(data.aiEngine.model)})</strong> asignado a Análisis IA (modo analítico local activo hasta configurar API Key).</span>
-                  <a href="/admin/settings" class="font-bold text-sky-300 hover:text-sky-200 underline whitespace-nowrap shrink-0">Configurar DeepSeek →</a>
-                </div>`
-              : ""
-          }
 
           <div id="bi-chat-messages" class="flex-1 p-4 overflow-y-auto space-y-3.5 bg-stone-950/60"></div>
 
@@ -785,7 +792,7 @@ export function renderAiAnalyticsView(
             <div class="space-y-2.5 flex-1">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-stone-500">Recomendaciones Prioritarias</span>
-                <span class="text-[10px] font-mono text-emerald-400/80">DeepSeek BI</span>
+                <span class="text-[10px] font-mono text-emerald-400/80">IA</span>
               </div>
 
               ${
@@ -1145,7 +1152,7 @@ export function renderAiAnalyticsView(
         const voiceBtn = document.getElementById("bi-voice-btn");
         const reanalyzeBtn = document.getElementById("bi-reanalyze-btn");
 
-        const welcomeText = "¡Hola! Soy tu Consultor IA y Auditor de Negocio para " + DATA.restaurantName + ", impulsado exclusivamente por **DeepSeek (" + (DATA.aiEngine && DATA.aiEngine.model ? DATA.aiEngine.model : "deepseek-chat") + ")**.\\n\\nTengo acceso en tiempo real a los pedidos a domicilio y locales, ventas por redes sociales, platos más rentables y costos operativos.\\n\\n¿En qué decisión contable, operativa o comercial te puedo ayudar hoy?";
+        const welcomeText = "¡Hola! Soy tu Consultor IA y Auditor de Negocio para " + DATA.restaurantName + ".\\n\\nTengo acceso en tiempo real a los pedidos a domicilio y locales, ventas por redes sociales, platos más rentables y costos operativos.\\n\\n¿En qué decisión contable, operativa o comercial te puedo ayudar hoy?";
         let chatHistory = [{ id: "welcome", role: "assistant", content: welcomeText, time: new Date() }];
         let isSending = false;
         let speakingId = null;
@@ -1322,7 +1329,7 @@ export function renderAiAnalyticsView(
             chatHistory.push({
               id: String(Date.now()),
               role: "user",
-              content: "Re-analizar negocio con DeepSeek: balance contable, Domicilios vs Local y recomendaciones prioritarias.",
+              content: "Re-analizar negocio con IA: balance contable, Domicilios vs Local y recomendaciones prioritarias.",
               time: new Date(),
             });
             isSending = true;
@@ -1346,14 +1353,14 @@ export function renderAiAnalyticsView(
               chatHistory.push({
                 id: String(Date.now() + 1),
                 role: "assistant",
-                content: json.summaryReply || "Diagnóstico actualizado con DeepSeek.",
+                content: json.summaryReply || "Diagnóstico actualizado.",
                 time: new Date(),
               });
             } catch {
               chatHistory.push({
                 id: String(Date.now() + 1),
                 role: "assistant",
-                content: "Error de conexión al re-analizar el negocio con DeepSeek.",
+                content: "Error de conexión al re-analizar el negocio con la IA.",
                 time: new Date(),
               });
             } finally {
