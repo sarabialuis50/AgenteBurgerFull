@@ -775,12 +775,12 @@ export function renderAiAnalyticsView(
             </span>
           </div>
 
-          <div class="p-4 flex flex-col flex-1 overflow-y-auto space-y-3">
+          <div class="p-3.5 flex flex-col flex-1 overflow-y-auto space-y-2.5">
             <div class="grid grid-cols-2 gap-2.5 shrink-0">
               <div class="p-3 bg-stone-950/70 rounded-xl border border-stone-800">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Conversión IA</span>
                 <span class="text-lg font-mono font-bold text-emerald-400">${kpis.tasaConversion}%</span>
-                <span class="text-[10px] text-stone-500 block mt-0.5">Chats → Ventas/Reservas</span>
+                <span class="text-[10px] text-stone-500 block mt-0.5">Chats → Ventas</span>
               </div>
               <div class="p-3 bg-stone-950/70 rounded-xl border border-stone-800">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Ticket Promedio</span>
@@ -837,7 +837,7 @@ export function renderAiAnalyticsView(
                     <p class="text-[11px] text-stone-300 leading-snug mt-0.5">
                       ${
                         data.topDishes[0]
-                          ? `${escapeHtml(data.topDishes[0].name)} lidera con ${data.topDishes[0].units} unidad(es) y ${escapeHtml(fmt(data.topDishes[0].revenue))} en el período. Destácalo en el menú y en el agente.`
+                          ? `${escapeHtml(data.topDishes[0].name)} lidera con ${data.topDishes[0].units} und. y ${escapeHtml(fmt(data.topDishes[0].revenue))}. Destácalo en el menú.`
                           : "Aún no hay ventas suficientes para calcular el plato estrella."
                       }
                     </p>
@@ -849,7 +849,7 @@ export function renderAiAnalyticsView(
                   <div>
                     <h4 class="text-xs font-bold text-indigo-300">Clientes Frecuentes</h4>
                     <p class="text-[11px] text-stone-300 leading-snug mt-0.5">
-                      ${kpis.clientesUnicos} cliente(s) único(s) en el período. Invítalos a repetir con cupones o combos personalizados.
+                      ${kpis.clientesUnicos} cliente(s) único(s). Invítalos a repetir con un cupón.
                     </p>
                   </div>
                 </div>
