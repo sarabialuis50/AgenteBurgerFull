@@ -153,8 +153,6 @@ app.get("/mesa/:tableId", async (c) => {
       renderPublicLockedPage({
         restaurantName: cfg.restaurantName,
         title: "Carta por mesa",
-        message:
-          "La carta digital con código QR por mesa está disponible en el Plan PRO. Por ahora puedes pedir a domicilio o para recoger.",
         requiredPlan: "pro",
       }),
       404,

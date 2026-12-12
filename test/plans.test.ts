@@ -149,7 +149,10 @@ describe("Planes: configuración del agente y rutas", () => {
     expect(tables.status).toBe(200);
     const tablesHtml = await tables.text();
     expect(tablesHtml).toContain("Plan PRO");
-    expect(tablesHtml).toContain("bloqueada para todos los usuarios");
+    expect(tablesHtml).toContain(
+      "Esta función no está disponible en el plan actual del restaurante. Si eres el administrador, solicita la activación del plan correspondiente.",
+    );
+    expect(tablesHtml).toContain('aria-label="Cerrar"');
     expect(tablesHtml).toContain("(bloqueado por tu plan)");
 
     const createTable = await app.fetch(
@@ -201,7 +204,12 @@ describe("Planes: configuración del agente y rutas", () => {
 
     const mesa = await app.fetch(new Request("http://localhost/mesa/cualquiera"), env);
     expect(mesa.status).toBe(404);
-    expect(await mesa.text()).toContain("Plan PRO");
+    const mesaHtml = await mesa.text();
+    expect(mesaHtml).toContain("Plan PRO");
+    expect(mesaHtml).toContain(
+      "Esta función no está disponible en el plan actual del restaurante. Si eres el administrador, solicita la activación del plan correspondiente.",
+    );
+    expect(mesaHtml).toContain('aria-label="Cerrar"');
 
     const mesaOrder = await app.fetch(
       new Request("http://localhost/mesa/cualquiera/order", {
@@ -272,7 +280,9 @@ describe("Planes: configuración del agente y rutas", () => {
     );
     expect(tables.status).toBe(200);
     const tablesHtml = await tables.text();
-    expect(tablesHtml).not.toContain("bloqueada para todos los usuarios");
+    expect(tablesHtml).not.toContain(
+      "Esta función no está disponible en el plan actual del restaurante",
+    );
     expect(tablesHtml).toContain("Agregar mesa");
 
     const kitchen = await app.fetch(new Request("http://localhost/cocina/local"), env);

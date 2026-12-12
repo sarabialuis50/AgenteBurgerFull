@@ -49,7 +49,12 @@ export function renderPlanLockedBody(section: string, plan: PlanId): string {
       </div>
 
       <div class="absolute inset-0 flex items-start justify-center px-3 pt-6 sm:pt-12">
-        <div class="w-full max-w-md bg-gradient-to-b ${accentCls} border border-stone-700 rounded-2xl p-6 text-center space-y-3 shadow-2xl backdrop-blur-sm">
+        <div class="relative w-full max-w-md bg-gradient-to-b ${accentCls} border border-stone-700 rounded-2xl p-6 text-center space-y-3 shadow-2xl backdrop-blur-sm">
+          <button type="button" title="Cerrar y volver" aria-label="Cerrar"
+            onclick="if (history.length > 1) history.back(); else window.location.href='/admin/overview';"
+            class="absolute top-3 right-3 inline-flex items-center justify-center w-8 h-8 rounded-lg bg-stone-950/80 border border-stone-700 text-stone-400 hover:text-stone-100 hover:border-stone-500 cursor-pointer transition">
+            <span class="text-base leading-none">&times;</span>
+          </button>
           <div class="mx-auto w-12 h-12 rounded-xl bg-stone-950 border border-stone-700 flex items-center justify-center">
             <i data-lucide="lock" class="w-5 h-5 text-orange-300"></i>
           </div>
@@ -71,8 +76,7 @@ export function renderPlanLockedBody(section: string, plan: PlanId): string {
               : ""
           }
           <p class="text-[11px] text-stone-500">
-            Esta función está bloqueada para todos los usuarios del restaurante, incluido el administrador.
-            Para activar el Plan ${escapeHtml(requiredLabel)}, contacta a tu proveedor de servicio.
+            Esta función no está disponible en el plan actual del restaurante. Si eres el administrador, solicita la activación del plan correspondiente.
           </p>
           <a href="/admin/overview" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-stone-950 border border-stone-700 hover:border-orange-500/60 text-xs font-semibold text-stone-200 transition">
             <i data-lucide="arrow-left" class="w-4 h-4"></i>

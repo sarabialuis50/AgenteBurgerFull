@@ -25,7 +25,12 @@ export function renderPublicLockedPage(opts: {
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 </head>
 <body class="bg-stone-950 text-stone-100 min-h-screen flex items-center justify-center p-5">
-  <div class="w-full max-w-md bg-stone-900 border border-stone-800 rounded-2xl p-7 text-center space-y-4 shadow-xl">
+  <div class="relative w-full max-w-md bg-stone-900 border border-stone-800 rounded-2xl p-7 text-center space-y-4 shadow-xl">
+    <button type="button" title="Cerrar" aria-label="Cerrar"
+      onclick="if (history.length > 1) history.back(); else window.location.href='/admin/overview';"
+      class="absolute top-3 right-3 inline-flex items-center justify-center w-8 h-8 rounded-lg bg-stone-950 border border-stone-700 text-stone-400 hover:text-stone-100 hover:border-stone-500 cursor-pointer transition">
+      <span class="text-base leading-none">&times;</span>
+    </button>
     <div class="mx-auto w-14 h-14 rounded-2xl bg-stone-950 border border-stone-700 flex items-center justify-center text-2xl">
       &#128274;
     </div>
