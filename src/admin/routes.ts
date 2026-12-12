@@ -1152,6 +1152,9 @@ adminApp.post("/settings", async (c) => {
     [SETTING_KEYS.TIMEZONE]: normalizeTimezone(String(body.timezone ?? "")),
     [SETTING_KEYS.BRANCHES_JSON]: String(body.branches_json ?? "[]").trim(),
     [SETTING_KEYS.DELIVERY_NOTES]: String(body.delivery_notes ?? "").trim(),
+    [SETTING_KEYS.DELIVERY_FEE]: String(
+      Math.max(0, Math.min(1000000, Number.parseInt(String(body.delivery_fee ?? "0"), 10) || 0)),
+    ),
     [SETTING_KEYS.MAX_PARTY_PER_SLOT]: String(body.max_party_per_slot ?? "25").trim(),
     [SETTING_KEYS.SCHEDULE_JSON]: JSON.stringify(schedule),
     [SETTING_KEYS.LLM_PROVIDER]: inferredProvider,

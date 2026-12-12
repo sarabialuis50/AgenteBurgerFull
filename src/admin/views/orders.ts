@@ -89,7 +89,7 @@ export function renderOrdersView(
           ? `<span class="px-2 py-0.5 rounded bg-stone-800 uppercase text-[10px]">recoger</span>`
           : "";
       const clientTitle = o.customer_phone
-        ? `${escapeHtml(o.customer_name || "Cliente")} - ${escapeHtml(o.customer_phone)}`
+        ? `<span>${escapeHtml(o.customer_name || "Cliente")}</span> <a href="tel:${escapeHtml(o.customer_phone.replace(/[^\d+]/g, ""))}" class="text-orange-300 hover:underline" title="Llamar al cliente">${escapeHtml(o.customer_phone)}</a>`
         : escapeHtml(o.customer_name || "Cliente");
 
       const statusObj = STATUS_STYLE[o.status];
@@ -113,7 +113,10 @@ export function renderOrdersView(
           </div>
           ${o.address ? `<div class="text-stone-400 mt-1">${escapeHtml(o.address)}</div>` : ""}
         </td>
-        <td class="py-3 px-3 font-mono text-sm whitespace-nowrap">$${o.total.toLocaleString("es-CO")}</td>
+        <td class="py-3 px-3 font-mono text-sm whitespace-nowrap">
+          $${o.total.toLocaleString("es-CO")}
+          ${o.payment_method ? `<div class="text-[10px] font-sans text-stone-400 font-normal">Pago: ${escapeHtml(o.payment_method)}</div>` : ""}
+        </td>
         <td class="py-3 px-3">
           <form method="POST" action="/admin/orders/${encodeURIComponent(o.id)}/status" class="flex items-center gap-5">
             <select name="status" style="${inlineSelectStyle}" class="order-status-select rounded-lg border px-2.5 py-1 text-xs cursor-pointer transition focus:outline-none ${currentStyle}">

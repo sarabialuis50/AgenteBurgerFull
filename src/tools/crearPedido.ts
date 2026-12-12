@@ -26,6 +26,97 @@ function norm(s: string): string {
     .toLowerCase();
 }
 
+function money(amount: number, currency: string): string {
+  const n = Math.round(Number(amount) || 0);
+  return currency === "COP" ? "$" + n.toLocaleString("es-CO") : `${currency} ${n.toLocaleString("es-CO")}`;
+}
+
+function phoneForDisplay(raw?: string | null): string {
+  const digits = String(raw ?? "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.length === 10) {
+    return `+57 ${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
+  }
+  if (digits.startsWith("57") && digits.length >= 12) {
+    const rest = digits.slice(2);
+    return `+57 ${rest.slice(0, 3)} ${rest.slice(3, 6)} ${rest.slice(6)}`.replace(/\s+$/, "");
+  }
+  return `+${digits}`;
+}
+
+function formatOrderDate(timestamp: number, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat("es-CO", {
+      dateStyle: "short",
+      timeStyle: "short",
+      timeZone,
+    }).format(new Date(timestamp));
+  } catch {
+    return new Date(timestamp).toLocaleString("es-CO");
+  }
+}
+
+export function buildOrderSummary(opts: {
+  id: string;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  deliveryType: OrderDeliveryType;
+  address?: string | null;
+  tableName?: string | null;
+  items: { name: string; quantity: number; unitPrice: number; subtotal: number }[];
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+  currency: string;
+  paymentMethod?: string | null;
+  notes?: string | null;
+  createdAt: number;
+  timeZone: string;
+  restaurantAddress: string;
+  deliveryNotes: string;
+}): string {
+  const code = opts.id.slice(0, 8).toUpperCase();
+  const lines: string[] = [
+    `🧾 RESUMEN DE PEDIDO #${code}`,
+    `Cliente: ${opts.customerName?.trim() || "Cliente"}`,
+    `Teléfono: ${phoneForDisplay(opts.customerPhone) || "No registrado"}`,
+    `Modalidad: ${
+      opts.deliveryType === "domicilio"
+        ? "Domicilio"
+        : opts.deliveryType === "recoger"
+          ? "Para recoger"
+          : `En mesa${opts.tableName ? ` · ${opts.tableName}` : ""}`
+    }`,
+  ];
+
+  if (opts.deliveryType === "domicilio" && opts.address?.trim()) {
+    lines.push(`Dirección: ${opts.address.trim()}`);
+  }
+  if (opts.deliveryType === "recoger") {
+    lines.push(`Recoger en: ${opts.restaurantAddress}`);
+  }
+  lines.push(`Fecha: ${formatOrderDate(opts.createdAt, opts.timeZone)}`, "");
+
+  for (const item of opts.items) {
+    lines.push(
+      `• ${item.quantity}x ${item.name} — ${money(item.unitPrice, opts.currency)} c/u — ${money(item.subtotal, opts.currency)}`,
+    );
+  }
+
+  lines.push("", `Subtotal: ${money(opts.subtotal, opts.currency)}`);
+  if (opts.deliveryType === "domicilio") {
+    lines.push(`Costo domicilio: ${money(opts.deliveryFee, opts.currency)}`);
+  }
+  lines.push(`Total: ${money(opts.total, opts.currency)}`);
+  lines.push(`Medio de pago: ${opts.paymentMethod?.trim() || "Por confirmar"}`);
+  if (opts.notes?.trim()) lines.push(`Notas: ${opts.notes.trim()}`);
+  if (opts.deliveryType === "domicilio" && opts.deliveryNotes.trim()) {
+    lines.push(`Entrega estimada: ${opts.deliveryNotes.trim()}`);
+  }
+
+  return lines.join("\n");
+}
+
 export async function createValidatedOrder(
   env: Env,
   input: {
@@ -40,6 +131,7 @@ export async function createValidatedOrder(
     source?: OrderSource;
     direccion?: string;
     notas?: string;
+    medioPago?: string;
     items: { producto: string; cantidad: number; notas?: string }[];
   },
 ) {
@@ -154,7 +246,12 @@ export async function createValidatedOrder(
 
   const kitchenStation = input.kitchenStation ?? resolveKitchenStation(input.tipo);
   const source: OrderSource = input.source ?? "bot";
-  const total = resolved.reduce((acc, item) => acc + item.subtotal, 0);
+  const subtotal = resolved.reduce((acc, item) => acc + item.subtotal, 0);
+  const cfg = await loadRestaurantConfig(env);
+  const deliveryFee = input.tipo === "domicilio" ? cfg.deliveryFee : 0;
+  const total = subtotal + deliveryFee;
+  const paymentMethod = String(input.medioPago ?? "").trim().slice(0, 40);
+  const createdAt = Date.now();
 
   const ordersRepo = new OrdersRepo(db);
   const id = await ordersRepo.create({
@@ -170,9 +267,10 @@ export async function createValidatedOrder(
     source,
     address: input.direccion,
     notes: input.notas,
+    paymentMethod,
+    createdAt,
   });
 
-  const cfg = await loadRestaurantConfig(env);
   const paymentsRepo = new PaymentsRepo(db);
   await paymentsRepo.ensureDefaults();
   const enabledPayments = await paymentsRepo.listEnabled();
@@ -200,19 +298,44 @@ export async function createValidatedOrder(
   return {
     ok: true,
     pedidoId: id,
+    codigoCorto: id.slice(0, 8).toUpperCase(),
     estado: "nuevo",
     tipo: input.tipo,
     kitchenStation,
     tableName: resolvedTableName || undefined,
     direccion: input.direccion || undefined,
+    telefono: input.telefono || undefined,
     items: resolved.map((i) => ({
       producto: i.name,
       cantidad: i.quantity,
       precioUnitario: i.unitPrice,
       subtotal: i.subtotal,
     })),
+    subtotal,
+    costoDomicilio: deliveryFee,
     total,
     moneda: cfg.currency,
+    medioPago: paymentMethod || "Por confirmar",
+    fecha: formatOrderDate(createdAt, cfg.timezone),
+    resumen: buildOrderSummary({
+      id,
+      customerName: input.nombre,
+      customerPhone: input.telefono,
+      deliveryType: input.tipo,
+      address: input.direccion,
+      tableName: resolvedTableName,
+      items: resolved,
+      subtotal,
+      deliveryFee,
+      total,
+      currency: cfg.currency,
+      paymentMethod,
+      notes: input.notas,
+      createdAt,
+      timeZone: cfg.timezone,
+      restaurantAddress: `${cfg.address}${cfg.phone ? ` · ${cfg.phone}` : ""}`,
+      deliveryNotes: cfg.deliveryNotes,
+    }),
     mediosPagoDisponibles: enabledPayments.map((p) => p.name),
     clienteRegistrado: customerRegistered
       ? { creado: customerRegistered.created }
@@ -223,7 +346,7 @@ export async function createValidatedOrder(
 export function crearPedidoTool(env: Env, getConversationId: () => string | null) {
   return tool({
     description:
-      "Crea un pedido para domicilio (Cocina Oculta), en mesa o para recoger (Cocina Local). Valida disponibilidad en D1 y calcula el total con precios oficiales del menú.",
+      "Crea un pedido para domicilio, en mesa o para recoger. Valida disponibilidad en D1, calcula subtotal, costo de domicilio y total con precios oficiales del menú, y devuelve `resumen` con el texto exacto que debes enviar al cliente.",
     inputSchema: z.object({
       items: z
         .array(
@@ -239,7 +362,14 @@ export function crearPedidoTool(env: Env, getConversationId: () => string | null
       direccion: z.string().optional().describe("Obligatoria cuando tipo = domicilio"),
       nombre: z.string().optional().describe("Nombre del cliente"),
       telefono: z.string().optional().describe("Teléfono de contacto"),
-      notas: z.string().optional().describe("Observaciones generales o método de pago"),
+      medio_pago: z
+        .string()
+        .max(40)
+        .optional()
+        .describe(
+          "Medio de pago elegido por el cliente (Efectivo, Nequi, Daviplata, Bre-B, Bold...). Pregúntalo y confírmalo antes de crear el pedido.",
+        ),
+      notas: z.string().optional().describe("Observaciones generales del pedido"),
     }),
     execute: async (args) =>
       createValidatedOrder(env, {

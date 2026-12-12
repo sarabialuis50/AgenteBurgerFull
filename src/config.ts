@@ -50,6 +50,8 @@ export interface RestaurantConfig {
   schedule: WeeklySchedule;
   maxPartyPerSlot: number;
   deliveryNotes: string;
+  /** Costo de domicilio en la moneda del restaurante (0 = sin costo). */
+  deliveryFee: number;
   llmProvider: string;
   llmModel: string;
   llmApiKey: string;
@@ -156,6 +158,7 @@ export async function loadRestaurantConfig(env: Env): Promise<RestaurantConfig> 
     deliveryNotes:
       raw[SETTING_KEYS.DELIVERY_NOTES]?.trim() ||
       "Cobertura urbana estándar; tiempo estimado 35-50 min.",
+    deliveryFee: clampInt(raw[SETTING_KEYS.DELIVERY_FEE], 0, 0, 1000000),
     llmProvider: raw[SETTING_KEYS.LLM_PROVIDER]?.trim() || env.LLM_PROVIDER || "openai",
     llmModel: raw[SETTING_KEYS.LLM_MODEL]?.trim() || env.OPENAI_MODEL || "",
     llmApiKey: raw[SETTING_KEYS.LLM_API_KEY]?.trim() || "",

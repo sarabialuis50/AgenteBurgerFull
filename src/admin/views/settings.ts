@@ -102,6 +102,11 @@ export function renderSettingsView(
           <label class="text-xs text-stone-400">Notas de domicilio</label>
           <input name="delivery_notes" value="${escapeHtml(cfg.deliveryNotes)}" class="w-full mt-1 bg-stone-950 border border-stone-700 rounded-lg px-3 py-2 text-sm" />
         </div>
+        <div>
+          <label class="text-xs text-stone-400">Costo de domicilio (COP)</label>
+          <input name="delivery_fee" type="number" min="0" step="500" value="${cfg.deliveryFee}" class="w-full mt-1 bg-stone-950 border border-stone-700 rounded-lg px-3 py-2 text-sm font-mono" />
+          <p class="text-[10px] text-stone-500 mt-1">Se suma al total de los pedidos a domicilio y aparece en el resumen del cliente.</p>
+        </div>
       </div>
 
       <div class="bg-stone-900 border border-stone-800 rounded-xl p-5 space-y-3">

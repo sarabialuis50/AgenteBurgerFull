@@ -47,12 +47,14 @@ export function buildRestaurantSystemPrompt(
         tablesEnabled
           ? "- Si el cliente quiere hacer un pedido (domicilio, en mesa o para recoger), confirma los productos exactos, cantidades, modalidad de entrega, mesa (si es en mesa) y dirección (obligatoria si es domicilio) antes de llamar a `crearPedido`. Nunca calcules ni inventes totales por tu cuenta: usa el total exacto devuelto por `crearPedido`."
           : "- Si el cliente quiere hacer un pedido (domicilio o para recoger), confirma los productos exactos, cantidades, modalidad de entrega y dirección (obligatoria si es domicilio) antes de llamar a `crearPedido`. Nunca calcules ni inventes totales por tu cuenta: usa el total exacto devuelto por `crearPedido`.",
+        "- Antes de llamar a `crearPedido`, pregunta y confirma el medio de pago del cliente (Efectivo, Nequi, Daviplata, Bre-B, Bold u otro disponible) y envíalo en el campo `medio_pago`.",
+        "- Cuando `crearPedido` responda correctamente, envía al cliente el campo `resumen` EXACTAMENTE como viene: incluye número de pedido, teléfono, productos, subtotal, costo de domicilio, total y medio de pago. No lo reescribas, no omitas líneas y no inventes datos.",
       ]
     : ["- La toma automática de pedidos está desactivada; orienta sobre el menú sin registrar pedidos en el sistema."];
 
   const paymentRules = sp.payments
     ? [
-        "- Para medios de pago (Efectivo, Nequi, Daviplata, Bre-B, cuentas de ahorro, Bold), llama SIEMPRE a `consultarMediosPago` (nunca inventes números de cuenta). Cuando el cliente confirme un pedido o elija un método como Nequi, comparte el número/cuenta exacto devuelto y el enlace `tarjetaUrl` para que pueda copiar el número o escanear el QR.",
+        "- Para medios de pago (Efectivo, Nequi, Daviplata, Bre-B, cuentas de ahorro, Bold), llama SIEMPRE a `consultarMediosPago` (nunca inventes números de cuenta). Después de crear el pedido, si el medio de pago NO es Efectivo, comparte el número/cuenta exacto devuelto y el enlace `tarjetaUrl` para que pueda copiar el número o escanear el QR.",
       ]
     : [];
 

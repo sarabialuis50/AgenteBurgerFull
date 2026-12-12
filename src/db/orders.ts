@@ -45,6 +45,7 @@ export interface OrderRow {
   source: string;
   address: string | null;
   notes: string | null;
+  payment_method: string | null;
   status: string;
   created_at: number;
 }
@@ -79,6 +80,8 @@ export class OrdersRepo {
     source?: OrderSource;
     address?: string | null;
     notes?: string | null;
+    paymentMethod?: string | null;
+    createdAt?: number;
   }): Promise<string> {
     const id = crypto.randomUUID();
     const kitchenStation = input.kitchenStation ?? resolveKitchenStation(input.deliveryType);
@@ -88,8 +91,8 @@ export class OrdersRepo {
       `INSERT INTO orders (
          id, conversation_id, customer_name, customer_phone,
          items_json, total, delivery_type, kitchen_station,
-         table_id, table_name, source, address, notes, status, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nuevo', ?)`,
+         table_id, table_name, source, address, notes, payment_method, status, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nuevo', ?)`,
       [
         id,
         input.conversationId ?? null,
@@ -104,7 +107,8 @@ export class OrdersRepo {
         source,
         input.address?.trim() || null,
         input.notes?.trim() || null,
-        Date.now(),
+        input.paymentMethod?.trim() || null,
+        input.createdAt ?? Date.now(),
       ],
     );
     return id;

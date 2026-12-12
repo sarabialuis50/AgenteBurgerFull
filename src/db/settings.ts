@@ -49,6 +49,7 @@ export const SETTING_KEYS = {
   SCHEDULE_JSON: "schedule_json",
   MAX_PARTY_PER_SLOT: "max_party_per_slot",
   DELIVERY_NOTES: "delivery_notes",
+  DELIVERY_FEE: "delivery_fee",
   LLM_PROVIDER: "llm_provider",
   LLM_MODEL: "llm_model",
   LLM_API_KEY: "llm_api_key",

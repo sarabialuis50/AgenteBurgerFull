@@ -130,6 +130,7 @@ CREATE TABLE IF NOT EXISTS orders (
   source TEXT NOT NULL DEFAULT 'bot',
   address TEXT,
   notes TEXT,
+  payment_method TEXT,
   status TEXT NOT NULL DEFAULT 'nuevo'
     CHECK (status IN ('nuevo', 'preparando', 'listo', 'entregado', 'cancelado')),
   created_at INTEGER NOT NULL
