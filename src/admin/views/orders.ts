@@ -130,9 +130,24 @@ export function renderOrdersView(
     .join("");
 
   const kitchenTabs = [
-    { id: "all", label: "Todos" },
-    { id: "cocina_oculta", label: "Domicilios" },
-    { id: "cocina_local", label: "Local" },
+    {
+      id: "all",
+      label: "Todos",
+      activeCls: "bg-stone-700 border-stone-500 text-white font-semibold shadow-sm",
+      idleCls: "bg-stone-900 border-stone-800 text-stone-300 hover:border-stone-700",
+    },
+    {
+      id: "cocina_oculta",
+      label: "Domicilios",
+      activeCls: "bg-orange-600 border-orange-500 text-white font-semibold shadow-sm",
+      idleCls: "bg-orange-500/10 border-orange-500/30 text-orange-200 hover:bg-orange-500/20",
+    },
+    {
+      id: "cocina_local",
+      label: "Local",
+      activeCls: "bg-emerald-600 border-emerald-500 text-white font-semibold shadow-sm",
+      idleCls: "bg-emerald-500/10 border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/20",
+    },
   ];
 
   const statusSelectStyles = JSON.stringify(
@@ -156,7 +171,7 @@ export function renderOrdersView(
         <div class="flex gap-1.5 text-xs">
           ${kitchenTabs
             .map(
-              (k) => `<a href="/admin/orders?status=${encodeURIComponent(filter)}&kitchen=${k.id}" class="px-2.5 py-1 rounded-lg border transition ${kitchenFilter === k.id ? "bg-emerald-600/25 border-emerald-500 text-emerald-200 font-semibold" : "bg-stone-900 border-stone-800 text-stone-300 hover:border-stone-700"}">${k.label}</a>`,
+              (k) => `<a href="/admin/orders?status=${encodeURIComponent(filter)}&kitchen=${k.id}" class="px-2.5 py-1 rounded-lg border transition ${kitchenFilter === k.id ? k.activeCls : k.idleCls}">${k.label}</a>`,
             )
             .join("")}
         </div>
