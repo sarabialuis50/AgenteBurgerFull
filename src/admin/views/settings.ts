@@ -1,5 +1,6 @@
 import { escapeHtml } from "../../public/privacy";
 import type { RestaurantConfig } from "../../config";
+import { PLAN_LABELS, planAllowsSection, planFeature } from "../../plans";
 import { CURATED_MODELS, DEEPSEEK_ANALYTICS_MODELS } from "../../llm/provider";
 
 export function renderSettingsView(
@@ -11,6 +12,37 @@ export function renderSettingsView(
     hasResendKey: false,
   },
 ): string {
+  const kitchenLocked = !planAllowsSection(cfg.plan, "kds-oculta");
+  const kitchenPlanLabel = PLAN_LABELS[planFeature("kds-oculta")?.required ?? "plus"];
+  const kitchenBadge = kitchenLocked
+    ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider leading-none border bg-[#00d9ff]/20 text-[#5ceeff] border-[#00d9ff]/40">Plus</span>`
+    : "";
+  const kitchenButtons = kitchenLocked
+    ? `<span title="Disponible en Plan ${kitchenPlanLabel}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-stone-950 border border-stone-700 text-stone-500 opacity-70 cursor-not-allowed select-none">
+         <i data-lucide="lock" class="w-3 h-3"></i> Abrir Cocina Oculta
+       </span>
+       <span title="Disponible en Plan ${kitchenPlanLabel}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-stone-950 border border-stone-700 text-stone-500 opacity-70 cursor-not-allowed select-none">
+         <i data-lucide="lock" class="w-3 h-3"></i> Abrir Cocina Local
+       </span>`
+    : `<a href="/cocina/oculta" target="_blank" class="px-2.5 py-1 rounded-lg bg-orange-600/20 border border-orange-500/40 text-orange-300 hover:bg-orange-600/30">Abrir Cocina Oculta ↗</a>
+       <a href="/cocina/local" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-600/30">Abrir Cocina Local ↗</a>`;
+  const kitchenInputs = kitchenLocked
+    ? `<div>
+         <label class="text-xs text-stone-400">PIN Cocina Oculta (Domicilios)</label>
+         <input name="kitchen_oculta_pin" disabled placeholder="Bloqueado · Plan ${kitchenPlanLabel}" class="w-full mt-1 bg-stone-950/60 border border-stone-800 rounded-lg px-3 py-2 text-sm font-mono text-stone-500 cursor-not-allowed" />
+       </div>
+       <div>
+         <label class="text-xs text-stone-400">PIN Cocina del Local (Mesas &amp; Recoger)</label>
+         <input name="kitchen_local_pin" disabled placeholder="Bloqueado · Plan ${kitchenPlanLabel}" class="w-full mt-1 bg-stone-950/60 border border-stone-800 rounded-lg px-3 py-2 text-sm font-mono text-stone-500 cursor-not-allowed" />
+       </div>`
+    : `<div>
+         <label class="text-xs text-stone-400">PIN Cocina Oculta (Domicilios)</label>
+         <input name="kitchen_oculta_pin" value="${escapeHtml(cfg.kitchenOcultaPin)}" placeholder="1111" class="w-full mt-1 bg-stone-950 border border-stone-700 rounded-lg px-3 py-2 text-sm font-mono" />
+       </div>
+       <div>
+         <label class="text-xs text-stone-400">PIN Cocina del Local (Mesas &amp; Recoger)</label>
+         <input name="kitchen_local_pin" value="${escapeHtml(cfg.kitchenLocalPin)}" placeholder="2222" class="w-full mt-1 bg-stone-950 border border-stone-700 rounded-lg px-3 py-2 text-sm font-mono" />
+       </div>`;
   const days = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"];
   const scheduleHtml = days
     .map((d) => {
@@ -231,22 +263,18 @@ export function renderSettingsView(
       <div class="bg-stone-900 border border-stone-800 rounded-xl p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="md:col-span-2 flex items-center justify-between flex-wrap gap-2">
           <div>
-            <h2 class="text-base font-semibold">Pantallas de Cocina (PINs de acceso)</h2>
-            <p class="text-xs text-stone-400 mt-0.5">Cada cocina accede con su propio PIN sin ver pedidos de la otra sede ni el panel financiero.</p>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-semibold">Pantallas de Cocina (PINs de acceso)</h2>
+              ${kitchenBadge}
+            </div>
+            <p class="text-xs text-stone-400 mt-0.5">${kitchenLocked ? `Disponible en Plan ${kitchenPlanLabel}. Las pantallas de cocina y sus PIN están bloqueados en el plan actual.` : "Cada cocina accede con su propio PIN sin ver pedidos de la otra sede ni el panel financiero."}</p>
           </div>
           <div class="flex items-center gap-2 text-xs">
-            <a href="/cocina/oculta" target="_blank" class="px-2.5 py-1 rounded-lg bg-orange-600/20 border border-orange-500/40 text-orange-300 hover:bg-orange-600/30">Abrir Cocina Oculta ↗</a>
-            <a href="/cocina/local" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-600/30">Abrir Cocina Local ↗</a>
+            ${kitchenButtons}
           </div>
         </div>
-        <div>
-          <label class="text-xs text-stone-400">PIN Cocina Oculta (Domicilios)</label>
-          <input name="kitchen_oculta_pin" value="${escapeHtml(cfg.kitchenOcultaPin)}" placeholder="1111" class="w-full mt-1 bg-stone-950 border border-stone-700 rounded-lg px-3 py-2 text-sm font-mono" />
-        </div>
-        <div>
-          <label class="text-xs text-stone-400">PIN Cocina del Local (Mesas &amp; Recoger)</label>
-          <input name="kitchen_local_pin" value="${escapeHtml(cfg.kitchenLocalPin)}" placeholder="2222" class="w-full mt-1 bg-stone-950 border border-stone-700 rounded-lg px-3 py-2 text-sm font-mono" />
-        </div>
+        ${kitchenInputs}
+        ${kitchenLocked ? `<p class="md:col-span-2 text-[11px] text-stone-500">Los PIN se habilitan al contratar el Plan ${kitchenPlanLabel}. El plan lo controla tu proveedor de servicio.</p>` : ""}
       </div>
 
       <div class="flex justify-end">

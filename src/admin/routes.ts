@@ -1165,9 +1165,15 @@ adminApp.post("/settings", async (c) => {
     [SETTING_KEYS.OPT_OUT_MESSAGE]: String(body.opt_out_message ?? "").trim(),
     [SETTING_KEYS.WA_FREE_MONTHLY_LIMIT]: String(body.wa_free_monthly_limit ?? "1000").trim(),
     [SETTING_KEYS.WA_MSG_COST_USD]: String(body.wa_msg_cost_usd ?? "0.0125").trim(),
-    [SETTING_KEYS.KITCHEN_OCULTA_PIN]: String(body.kitchen_oculta_pin ?? "1111").trim() || "1111",
-    [SETTING_KEYS.KITCHEN_LOCAL_PIN]: String(body.kitchen_local_pin ?? "2222").trim() || "2222",
   };
+
+  // El plan es el techo: sin Plan PLUS no se aceptan cambios de PIN de cocina.
+  if (planAllowsSection(normalizePlan(c.env.PLAN), "kds-oculta")) {
+    updates[SETTING_KEYS.KITCHEN_OCULTA_PIN] =
+      String(body.kitchen_oculta_pin ?? "1111").trim() || "1111";
+    updates[SETTING_KEYS.KITCHEN_LOCAL_PIN] =
+      String(body.kitchen_local_pin ?? "2222").trim() || "2222";
+  }
 
   if (body.owner_wa_number !== undefined) {
     updates[SETTING_KEYS.OWNER_WA_NUMBER] = String(body.owner_wa_number).trim();

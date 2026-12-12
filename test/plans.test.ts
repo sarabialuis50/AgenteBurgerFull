@@ -74,6 +74,7 @@ describe("Planes: configuración del agente y rutas", () => {
   let ctx: Awaited<ReturnType<typeof createTestEnv>>;
   const basicEnv = () => ({ ...ctx.env, PLAN: "basico" });
   const proEnv = () => ({ ...ctx.env, PLAN: "pro" });
+  const plusEnv = () => ({ ...ctx.env, PLAN: "plus" });
 
   beforeEach(async () => {
     ctx = await createTestEnv();
@@ -200,6 +201,56 @@ describe("Planes: configuración del agente y rutas", () => {
     expect(html).toContain("📱 Pedidos QR en Mesas");
     expect(html).toContain("Carta QR en Mesas");
     expect(html).not.toContain("En Mesa y pedidos por QR: Plan PRO.");
+  });
+
+  it("bloquea los PINs y botones de cocina en Configuración", async () => {
+    const headers = authHeaders(ctx.env.DASHBOARD_PASSWORD);
+    const res = await app.fetch(
+      new Request("http://localhost/admin/settings", { headers }),
+      basicEnv() as any,
+    );
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("Bloqueado · Plan PLUS");
+    expect(html).toMatch(/name="kitchen_oculta_pin"[^>]*disabled/);
+    expect(html).toMatch(/name="kitchen_local_pin"[^>]*disabled/);
+    expect(html).toContain("Los PIN se habilitan al contratar el Plan PLUS");
+    expect(html).not.toContain('href="/cocina/oculta" target="_blank"');
+    expect(html).not.toContain('href="/cocina/local" target="_blank"');
+  });
+
+  it("no permite cambiar los PIN de cocina sin Plan PLUS", async () => {
+    const headers = authHeaders(ctx.env.DASHBOARD_PASSWORD);
+    const repo = new SettingsRepo(new Db(ctx.db));
+    await repo.set(SETTING_KEYS.KITCHEN_OCULTA_PIN, "9999");
+    await repo.set(SETTING_KEYS.KITCHEN_LOCAL_PIN, "8888");
+    const res = await app.fetch(
+      new Request("http://localhost/admin/settings", {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          restaurant_name: "Burger Full",
+          kitchen_oculta_pin: "1234",
+          kitchen_local_pin: "5678",
+        }).toString(),
+      }),
+      basicEnv() as any,
+    );
+    expect(res.status).toBe(303);
+    const raw = await repo.getAll();
+    expect(raw[SETTING_KEYS.KITCHEN_OCULTA_PIN]).toBe("9999");
+    expect(raw[SETTING_KEYS.KITCHEN_LOCAL_PIN]).toBe("8888");
+  });
+
+  it("con Plan PLUS los PINs de cocina vuelven a estar editables", async () => {
+    const headers = authHeaders(ctx.env.DASHBOARD_PASSWORD);
+    const res = await app.fetch(
+      new Request("http://localhost/admin/settings", { headers }),
+      plusEnv() as any,
+    );
+    const html = await res.text();
+    expect(html).not.toMatch(/name="kitchen_oculta_pin"[^>]*disabled/);
+    expect(html).toContain('href="/cocina/oculta" target="_blank"');
   });
 
   it("bloquea las rutas PRO/Premium para el admin y para acciones POST", async () => {
