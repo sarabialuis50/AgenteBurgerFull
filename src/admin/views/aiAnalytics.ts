@@ -718,7 +718,7 @@ export function renderAiAnalyticsView(
       <!-- ================================================================= -->
       <section data-bi-panel="consultor" class="${activeTab === "consultor" ? "" : "hidden"} grid grid-cols-1 lg:grid-cols-12 gap-6">
         <!-- Left: Interactive AI Consultant Chat -->
-        <div class="lg:col-span-7 xl:col-span-8 flex flex-col h-[660px] bg-stone-900 rounded-2xl border border-stone-800 overflow-hidden">
+        <div class="lg:col-span-7 xl:col-span-8 flex flex-col h-[600px] bg-stone-900 rounded-2xl border border-stone-800 overflow-hidden">
           <div class="px-5 py-3.5 h-[68px] shrink-0 border-b border-orange-500/20 flex items-center justify-between bg-gradient-to-r from-orange-600/90 via-amber-600/85 to-orange-700/90 text-white">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
@@ -760,7 +760,7 @@ export function renderAiAnalyticsView(
         </div>
 
         <!-- Right: Agente Insights -->
-        <div class="lg:col-span-5 xl:col-span-4 flex flex-col h-[660px] bg-stone-900 rounded-2xl border border-stone-800 overflow-hidden">
+        <div class="lg:col-span-5 xl:col-span-4 flex flex-col h-[600px] bg-stone-900 rounded-2xl border border-stone-800 overflow-hidden">
           <div class="h-[68px] px-5 py-3.5 shrink-0 border-b border-emerald-500/20 flex items-center justify-between gap-3 bg-gradient-to-r from-emerald-700/90 to-teal-800/90 text-white">
             <div class="min-w-0 flex-1">
               <h3 class="text-sm font-bold flex items-center gap-2 whitespace-nowrap truncate">
@@ -786,6 +786,16 @@ export function renderAiAnalyticsView(
                 <span class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Ticket Promedio</span>
                 <span class="text-lg font-mono font-bold text-stone-100">${escapeHtml(fmt(kpis.ticketPromedio))}</span>
                 <span class="text-[10px] text-stone-500 block mt-0.5">Por orden procesada</span>
+              </div>
+              <div class="p-3 bg-stone-950/70 rounded-xl border border-stone-800">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Pedidos</span>
+                <span class="text-lg font-mono font-bold text-sky-400">${kpis.pedidosProcesados}</span>
+                <span class="text-[10px] text-stone-500 block mt-0.5">En el período</span>
+              </div>
+              <div class="p-3 bg-stone-950/70 rounded-xl border border-stone-800">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Ingresos</span>
+                <span class="text-lg font-mono font-bold text-emerald-400">${escapeHtml(fmt(kpis.ingresosNetos))}</span>
+                <span class="text-[10px] text-stone-500 block mt-0.5">Neto del período</span>
               </div>
             </div>
 
