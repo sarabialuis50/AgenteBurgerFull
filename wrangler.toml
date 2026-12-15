@@ -18,7 +18,7 @@ new_sqlite_classes = ["SupportAgent"]
 [[d1_databases]]
 binding = "DB"
 database_name = "restaurante-db"
-database_id = "161fd37a-0740-4b6b-946b-f566032836f0"
+database_id = "8710e0f2-7371-43d5-8664-6995d94af124"
 
 # Crear con: wrangler vectorize create restaurante-kb --dimensions=768 --metric=cosine
 [[vectorize]]

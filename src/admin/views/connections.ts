@@ -138,7 +138,7 @@ export function computeConnectionsStatus(
     snippetValue: `${cleanBase}/webhooks/meta`,
   };
 
-  const channels = [webCard, waCard, igCard, fbCard, tgCard];
+  const channels = [waCard, igCard, fbCard, tgCard, webCard];
 
   // Servicios complementarios
   const hasLlmKey =
