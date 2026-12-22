@@ -199,7 +199,7 @@ export function renderOverviewView(stats: OverviewStats): string {
       ${
         can("menu")
           ? `<div class="flex gap-2">
-              <a href="/admin/menu" class="px-3 py-2 rounded-lg bg-orange-600 hover:bg-orange-500 text-sm font-medium text-white">Gestionar Menú</a>
+              <a href="/admin/menu" class="px-3 py-2 rounded-lg bg-orange-600/15 hover:bg-orange-600 border border-orange-500/40 hover:border-orange-500 text-sm font-semibold text-orange-700 hover:text-white transition">Gestionar Menú</a>
             </div>`
           : ""
       }

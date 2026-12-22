@@ -16,43 +16,43 @@ const CHANNEL_PILLS: ChannelPillConfig[] = [
     id: "all",
     label: "Todos",
     activeStyle: "background:#ea580c; border-color:#f97316; color:#ffffff;",
-    badgeStyle: "background:#44403c; color:#e7e5e4;",
-    bubbleStyle: "background:rgba(234,88,12,0.18); border:1px solid rgba(249,115,22,0.35); color:#ffedd5;",
+    badgeStyle: "background:#e7e5e4; color:#292524;",
+    bubbleStyle: "background:#ea580c; border:1px solid #f97316; color:#ffffff;",
   },
   {
     id: "whatsapp",
     label: "WhatsApp",
     activeStyle: "background:#1ea851; border-color:#25D366; color:#ffffff;",
-    badgeStyle: "background:rgba(37,211,102,0.18); color:#86efac; border:1px solid rgba(37,211,102,0.4);",
-    bubbleStyle: "background:rgba(37,211,102,0.16); border:1px solid rgba(37,211,102,0.45); color:#e9fff1;",
+    badgeStyle: "background:rgba(37,211,102,0.16); color:#15803d; border:1px solid rgba(22,163,74,0.35);",
+    bubbleStyle: "background:#1ea851; border:1px solid #25D366; color:#ffffff;",
   },
   {
     id: "messenger",
     label: "Messenger",
     activeStyle: "background:linear-gradient(135deg,#00B2FF 0%,#006AFF 100%); border-color:#0084FF; color:#ffffff;",
-    badgeStyle: "background:rgba(0,132,255,0.2); color:#93c5fd; border:1px solid rgba(0,132,255,0.45);",
-    bubbleStyle: "background:linear-gradient(135deg,rgba(0,178,255,0.22) 0%,rgba(0,106,255,0.22) 100%); border:1px solid rgba(0,132,255,0.5); color:#eaf4ff;",
+    badgeStyle: "background:rgba(0,132,255,0.14); color:#0369a1; border:1px solid rgba(0,132,255,0.35);",
+    bubbleStyle: "background:linear-gradient(135deg,#00B2FF 0%,#006AFF 100%); border:1px solid #0084FF; color:#ffffff;",
   },
   {
     id: "instagram",
     label: "Instagram",
     activeStyle: "background:linear-gradient(45deg,#f09433 0%,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888 100%); border-color:#E1306C; color:#ffffff;",
-    badgeStyle: "background:rgba(225,48,108,0.2); color:#f9a8d4; border:1px solid rgba(225,48,108,0.45);",
-    bubbleStyle: "background:linear-gradient(45deg,rgba(240,148,51,0.24) 0%,rgba(230,104,60,0.24) 25%,rgba(220,39,67,0.24) 50%,rgba(204,35,102,0.24) 75%,rgba(188,24,136,0.24) 100%); border:1px solid rgba(225,48,108,0.55); color:#ffe4f0;",
+    badgeStyle: "background:rgba(225,48,108,0.14); color:#be185d; border:1px solid rgba(225,48,108,0.35);",
+    bubbleStyle: "background:linear-gradient(45deg,#f09433 0%,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888 100%); border:1px solid #E1306C; color:#ffffff;",
   },
   {
     id: "telegram",
     label: "Telegram",
     activeStyle: "background:#26A5E4; border-color:#37AEE2; color:#ffffff;",
-    badgeStyle: "background:rgba(38,165,228,0.2); color:#7dd3fc; border:1px solid rgba(38,165,228,0.45);",
-    bubbleStyle: "background:rgba(38,165,228,0.18); border:1px solid rgba(38,165,228,0.5); color:#e6f7ff;",
+    badgeStyle: "background:rgba(38,165,228,0.16); color:#0284c7; border:1px solid rgba(38,165,228,0.38);",
+    bubbleStyle: "background:#26A5E4; border:1px solid #37AEE2; color:#ffffff;",
   },
   {
     id: "web",
     label: "Web",
     activeStyle: "background:#7c3aed; border-color:#8b5cf6; color:#ffffff;",
-    badgeStyle: "background:rgba(124,58,237,0.2); color:#c4b5fd; border:1px solid rgba(124,58,237,0.45);",
-    bubbleStyle: "background:rgba(124,58,237,0.2); border:1px solid rgba(139,92,246,0.5); color:#f3e8ff;",
+    badgeStyle: "background:rgba(124,58,237,0.14); color:#6d28d9; border:1px solid rgba(124,58,237,0.35);",
+    bubbleStyle: "background:#7c3aed; border:1px solid #8b5cf6; color:#ffffff;",
   },
 ];
 
@@ -150,7 +150,7 @@ export function renderConversationsView(opts: {
                   <button class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-medium text-white">Devolver al bot</button>
                 </form>`
               : `<form method="POST" action="/admin/conversations/${encodeURIComponent(sel.id)}/pause">
-                  <button class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-medium text-white">Pausar bot (60m)</button>
+                  <button class="px-3 py-1.5 rounded-lg bg-orange-600/15 hover:bg-orange-600 border border-orange-500/40 hover:border-orange-500 text-xs font-semibold text-orange-700 hover:text-white cursor-pointer transition">Pausar bot (60m)</button>
                 </form>`
           }
         </div>

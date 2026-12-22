@@ -22,8 +22,8 @@ function badgeHtml(required: PlanId | null, small = false): string {
   if (!badge) return "";
   const cls =
     badge === "Plus"
-      ? "bg-[#00d9ff]/20 text-[#5ceeff] border-[#00d9ff]/40"
-      : "bg-orange-500/20 text-orange-300 border-orange-500/40";
+      ? "bg-cyan-500/15 text-cyan-800 border-cyan-500/40"
+      : "bg-orange-500/20 text-orange-700 border-orange-500/40";
   return `<span class="ml-auto px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider leading-none border ${cls} shrink-0">${badge}</span>`;
 }
 
@@ -34,31 +34,33 @@ function renderPermissionCheckboxes(
 ): string {
   return ADMIN_SECTION_GROUPS.map((group, idx) => {
     const groupId = `${formScopeId}-grp-${idx}`;
+    const isKdsGroup = group.sections.some((s) => s.key.startsWith("kds-"));
+    const itemsGridCls = isKdsGroup ? "grid grid-cols-1 gap-1.5" : "grid grid-cols-1 sm:grid-cols-2 gap-1.5";
     const itemsHtml = group.sections
       .map((sec) => {
         const required = sectionMinPlan(sec.key);
         const allowed = planAllowsSection(plan, sec.key);
         if (!allowed) {
           const requiredLabel = PLAN_LABELS[required ?? "pro"];
-          return `<label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-stone-950/40 border border-stone-800/70 text-xs text-stone-500 cursor-not-allowed opacity-70" title="Disponible en Plan ${escapeHtml(requiredLabel)}">
+          return `<label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-stone-50 border border-stone-300 text-xs text-stone-500 cursor-not-allowed opacity-80" title="Disponible en Plan ${escapeHtml(requiredLabel)}">
             <input type="checkbox" disabled class="w-3.5 h-3.5 rounded" />
             <span class="truncate">${escapeHtml(sec.label)}</span>
             ${badgeHtml(required)}
           </label>`;
         }
-        return `<label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-stone-950/80 border border-stone-800 hover:border-stone-700 text-xs text-stone-200 cursor-pointer">
+        return `<label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-stone-300 hover:border-stone-400 text-xs text-stone-800 cursor-pointer transition">
           <input type="checkbox" name="perm" value="${escapeHtml(sec.key)}" data-group-target="${groupId}" ${selected.has(sec.key) ? "checked" : ""} />
           <span class="truncate">${escapeHtml(sec.label)}</span>
         </label>`;
       })
       .join("");
 
-    return `<div class="p-3 rounded-xl bg-stone-950/60 border border-stone-800 space-y-2">
+    return `<div class="p-3 rounded-xl bg-stone-950/60 border border-stone-300 space-y-2">
       <div class="flex items-center justify-between gap-2">
         <span class="text-[11px] font-bold uppercase tracking-wider text-stone-300">${escapeHtml(group.title)}</span>
         <button type="button" data-toggle-group="${groupId}" class="text-[10px] font-semibold text-orange-400 hover:text-orange-300 cursor-pointer">Seleccionar grupo</button>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+      <div class="${itemsGridCls}">
         ${itemsHtml}
       </div>
     </div>`;
@@ -78,7 +80,7 @@ export function renderUsersView(opts: {
 
   const presetButtonsHtml = ROLE_PRESETS.map(
     (p) =>
-      `<button type="button" data-preset="${escapeHtml(p.id)}" class="px-2.5 py-1 rounded-lg bg-stone-950 hover:bg-orange-500/15 border border-stone-700 hover:border-orange-500/50 text-[11px] font-medium text-stone-200 hover:text-orange-300 cursor-pointer transition">${escapeHtml(p.label)}</button>`,
+      `<button type="button" data-preset="${escapeHtml(p.id)}" class="px-2.5 py-1 rounded-lg bg-white hover:bg-orange-50 border border-stone-300 hover:border-orange-500 text-[11px] font-medium text-stone-800 hover:text-orange-700 cursor-pointer transition shadow-xs">${escapeHtml(p.label)}</button>`,
   ).join("");
 
   const createCheckboxesHtml = renderPermissionCheckboxes(defaultPerms, "create-user", plan);
@@ -121,12 +123,12 @@ export function renderUsersView(opts: {
 
                 <div class="flex items-center gap-2 shrink-0">
                   <form method="POST" action="/admin/users/${encodeURIComponent(u.id)}/toggle">
-                    <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-xs text-stone-200 cursor-pointer">
+                    <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-stone-200 hover:bg-stone-300 border border-stone-300 text-xs font-medium text-stone-800 cursor-pointer transition">
                       ${active ? "Desactivar" : "Activar"}
                     </button>
                   </form>
                   <form method="POST" action="/admin/users/${encodeURIComponent(u.id)}/delete" onsubmit="return confirm('¿Eliminar al usuario @${escapeHtml(u.username)}?')">
-                    <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-red-900/40 hover:bg-red-800/60 text-xs text-red-200 cursor-pointer">Eliminar</button>
+                    <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-orange-600 hover:bg-red-600 text-xs font-medium text-white cursor-pointer transition">Eliminar</button>
                   </form>
                 </div>
               </div>
@@ -182,12 +184,12 @@ export function renderUsersView(opts: {
       <h1 class="text-2xl font-bold">Usuarios y Permisos por Sección</h1>
       <p class="text-sm text-stone-400 mt-1">
         El usuario <strong class="text-stone-200">admin</strong> (Super Admin) siempre ve todas las secciones habilitadas por el plan. Cada usuario del equipo que crees aquí solo verá las secciones que marques abajo.
-        Las secciones con candado <span class="text-orange-300">PRO</span>/<span class="text-[#5ceeff]">PLUS</span> están bloqueadas por el plan del restaurante y no se pueden asignar.
+        Las secciones con candado <span class="text-orange-300 font-semibold">PRO</span>/<span class="text-cyan-700 font-semibold">PLUS</span> están bloqueadas por el plan del restaurante y no se pueden asignar.
       </p>
     </div>
 
-    ${opts.msg ? `<div class="mb-4 p-3 rounded-lg bg-emerald-950/60 border border-emerald-700/50 text-xs text-emerald-200">${escapeHtml(opts.msg)}</div>` : ""}
-    ${opts.error ? `<div class="mb-4 p-3 rounded-lg bg-rose-950/60 border border-rose-700/50 text-xs text-rose-200">${escapeHtml(opts.error)}</div>` : ""}
+    ${opts.msg ? `<div class="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">${escapeHtml(opts.msg)}</div>` : ""}
+    ${opts.error ? `<div class="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">${escapeHtml(opts.error)}</div>` : ""}
 
     <form id="create-user-form" method="POST" action="/admin/users" class="bg-stone-900 border border-stone-800 rounded-xl p-5 space-y-4 mb-6">
       <div class="flex items-center justify-between flex-wrap gap-2">

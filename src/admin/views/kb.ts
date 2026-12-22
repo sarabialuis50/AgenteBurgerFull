@@ -58,7 +58,7 @@ export function renderKbView(docs: KbDocumentRow[], message?: string): string {
         rowsHtml ||
         `<div class="p-8 text-center">
            <p class="text-sm text-stone-400">Aún no tienes documentos propios. Crea el primero — zonas de domicilio, alérgenos, parqueadero, políticas...</p>
-           <a href="/admin/kb/new" class="inline-block mt-3 px-4 py-2 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-700 text-xs font-medium text-stone-200">+ Crear primer documento</a>
+           <a href="/admin/kb/new" class="inline-block mt-3 px-4 py-2 rounded-lg bg-stone-200 hover:bg-orange-600 border border-stone-300 hover:border-orange-500 text-xs font-medium text-stone-800 hover:text-white transition">+ Crear primer documento</a>
          </div>`
       }
     </div>

@@ -244,10 +244,10 @@ export function renderConnectionsView(data: ConnectionsSummary): string {
 
       const missingHtml =
         !ch.connected && ch.missingSecrets.length > 0
-          ? `<div class="mt-3 p-3 rounded-lg bg-red-950/40 border border-red-800/50 text-xs">
-               <div class="font-semibold text-red-300 mb-1">Falta configurar:</div>
-               <div class="font-mono text-red-200 leading-relaxed">${escapeHtml(ch.missingSecrets.join(", "))}</div>
-               <div class="text-stone-300 mt-1.5">${escapeHtml(ch.setupHint)}</div>
+          ? `<div class="mt-3 p-3 rounded-lg bg-red-50 border border-red-200 text-xs">
+               <div class="font-semibold text-red-700 mb-1">Falta configurar:</div>
+               <div class="font-mono text-red-800 leading-relaxed">${escapeHtml(ch.missingSecrets.join(", "))}</div>
+               <div class="text-stone-700 mt-1.5">${escapeHtml(ch.setupHint)}</div>
              </div>`
           : `<p class="text-xs text-stone-400 mt-3 leading-relaxed">${escapeHtml(ch.setupHint)}</p>`;
 

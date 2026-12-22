@@ -44,7 +44,7 @@ export function renderMenuView(items: MenuItemRow[], currency: string): string {
         <td class="py-3 px-3 text-right whitespace-nowrap">
           <button type="button" data-item="${itemJson}" onclick="openEditModal(this)" class="text-xs px-2 py-1 rounded bg-stone-800 hover:bg-stone-700 text-stone-200 mr-1">Editar</button>
           <form method="POST" action="/admin/menu/${encodeURIComponent(item.id)}/delete" class="inline" onsubmit="return confirm('¿Eliminar este producto?')">
-            <button class="text-xs px-2 py-1 rounded bg-red-900/40 hover:bg-red-800/60 text-red-200">Eliminar</button>
+            <button class="text-xs px-2 py-1 rounded bg-orange-600/15 hover:bg-orange-600 border border-orange-500/40 hover:border-orange-500 text-orange-700 hover:text-white font-medium cursor-pointer transition">Eliminar</button>
           </form>
         </td>
       </tr>`;

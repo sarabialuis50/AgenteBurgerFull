@@ -238,7 +238,7 @@ export function renderAiAnalyticsView(
         </div>`
       : `<div class="divide-y divide-stone-800/80">
           ${data.ledgerOrders
-            .slice(0, 5)
+            .slice(0, 4)
             .map((o) => {
               const stationTag =
                 o.kitchenStation === "cocina_local"
@@ -273,8 +273,9 @@ export function renderAiAnalyticsView(
           <i data-lucide="users" class="w-9 h-9 mx-auto mb-2 opacity-40"></i>
           <p class="text-xs font-medium">Los clientes aparecen automáticamente al generar pedidos</p>
         </div>`
-      : `<div class="space-y-2.5 p-4">
+      : `<div class="flex-1 flex flex-col justify-between gap-2 p-3.5">
           ${data.topCustomers
+            .slice(0, 5)
             .map((c) => {
               const lvlCls =
                 c.level === "Oro"
@@ -283,9 +284,9 @@ export function renderAiAnalyticsView(
                     ? "text-stone-200 bg-stone-700/40 border-stone-600/40"
                     : "text-orange-300 bg-orange-500/15 border-orange-500/30";
               const initial = escapeHtml((c.name[0] || "C").toUpperCase());
-              return `<div class="p-2.5 rounded-xl bg-stone-950/60 border border-stone-800 flex items-center justify-between gap-2">
+              return `<div class="px-2.5 py-2 rounded-xl bg-stone-100/70 hover:bg-stone-800/40 border border-stone-800 flex items-center justify-between gap-2 transition">
                 <div class="flex items-center gap-2.5 min-w-0">
-                  <div class="w-8 h-8 rounded-full bg-orange-500/20 border border-orange-500/40 text-orange-300 font-bold text-xs flex items-center justify-center shrink-0">${initial}</div>
+                  <div class="w-7 h-7 rounded-full bg-orange-500/20 border border-orange-500/40 text-orange-300 font-bold text-xs flex items-center justify-center shrink-0">${initial}</div>
                   <div class="min-w-0">
                     <p class="text-xs font-semibold text-stone-100 truncate">${escapeHtml(c.name)}</p>
                     <p class="text-[10px] text-stone-400 truncate">
@@ -584,7 +585,7 @@ export function renderAiAnalyticsView(
               </h2>
               <a href="/admin/conversations" class="text-[11px] font-semibold text-orange-400 hover:underline">Ver chats →</a>
             </div>
-            <div class="flex-1">${topCustomersHtml}</div>
+            <div class="flex-1 flex flex-col">${topCustomersHtml}</div>
           </div>
         </div>
       </section>
@@ -966,15 +967,15 @@ export function renderAiAnalyticsView(
                       },
                     },
                     scales: {
-                      x: { ticks: { color: "#a8a29e", font: { size: 11 } }, grid: { color: "rgba(68,64,60,0.3)" } },
+                      x: { ticks: { color: "#57534e", font: { size: 11 } }, grid: { color: "rgba(120,113,108,0.18)" } },
                       y: {
                         beginAtZero: true,
                         ticks: {
-                          color: "#a8a29e",
+                          color: "#57534e",
                           font: { size: 11 },
                           callback: (v) => (v >= 1000 ? "$" + Math.round(v / 1000) + "k" : "$" + v),
                         },
-                        grid: { color: "rgba(68,64,60,0.3)" },
+                        grid: { color: "rgba(120,113,108,0.18)" },
                       },
                     },
                   },
@@ -1045,13 +1046,13 @@ export function renderAiAnalyticsView(
                     x: {
                       beginAtZero: true,
                       ticks: {
-                        color: "#a8a29e",
+                        color: "#57534e",
                         font: { size: 11 },
                         callback: (v) => (v >= 1000 ? "$" + Math.round(v / 1000) + "k" : "$" + v),
                       },
-                      grid: { color: "rgba(68,64,60,0.3)" },
+                      grid: { color: "rgba(120,113,108,0.18)" },
                     },
-                    y: { ticks: { color: "#e7e5e4", font: { size: 11 } }, grid: { display: false } },
+                    y: { ticks: { color: "#1c1917", font: { size: 12, weight: 600 } }, grid: { display: false } },
                   },
                 },
               });

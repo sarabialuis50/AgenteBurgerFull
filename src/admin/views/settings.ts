@@ -15,7 +15,7 @@ export function renderSettingsView(
   const kitchenLocked = !planAllowsSection(cfg.plan, "kds-oculta");
   const kitchenPlanLabel = PLAN_LABELS[planFeature("kds-oculta")?.required ?? "plus"];
   const kitchenBadge = kitchenLocked
-    ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider leading-none border bg-[#00d9ff]/20 text-[#5ceeff] border-[#00d9ff]/40">Plus</span>`
+    ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider leading-none border bg-cyan-500/15 text-cyan-800 border-cyan-500/40">Plus</span>`
     : "";
   const kitchenButtons = kitchenLocked
     ? `<span title="Disponible en Plan ${kitchenPlanLabel}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-stone-950 border border-stone-700 text-stone-500 opacity-70 cursor-not-allowed select-none">
@@ -66,7 +66,7 @@ export function renderSettingsView(
 
     <div class="mb-5 p-3 rounded-lg bg-stone-900 border border-stone-800 text-xs text-stone-300 flex items-center justify-between gap-3 flex-wrap">
       <span>Tono, velocidad de respuesta, estilo de mensaje, estado, superpoderes y nombre del bot ahora se gestionan en <strong class="text-stone-100">Mi agente → Ajustes</strong>.</span>
-      <a href="/admin/agent-settings" class="px-3 py-1.5 rounded-lg bg-orange-600/20 border border-orange-500/40 text-orange-300 hover:bg-orange-600/30 font-semibold shrink-0">Ir a Ajustes del Agente</a>
+      <a href="/admin/agent-settings" class="px-3 py-1.5 rounded-lg bg-orange-600/15 hover:bg-orange-600 border border-orange-500/40 hover:border-orange-500 text-orange-700 hover:text-white font-semibold shrink-0 transition">Ir a Ajustes del Agente</a>
     </div>
 
     ${saved ? `<div class="mb-4 p-3 rounded-lg bg-emerald-950/60 border border-emerald-700/50 text-xs text-emerald-200">Configuración guardada correctamente.</div>` : ""}
@@ -187,7 +187,7 @@ export function renderSettingsView(
             <h2 class="text-base font-semibold">Motor DeepSeek · Exclusivo para Análisis IA (BI)</h2>
             <p class="text-xs text-stone-400 mt-0.5">DeepSeek se encarga de todo el sistema de Análisis IA (Consultor financiero, diagnóstico y recomendaciones), separado de OpenAI.</p>
           </div>
-          <a href="/admin/ai-analytics?tab=consultor" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-600/30 text-xs">Abrir Análisis IA →</a>
+          <a href="/admin/ai-analytics?tab=consultor" class="px-2.5 py-1 rounded-lg bg-emerald-600/15 hover:bg-emerald-600 border border-emerald-500/40 hover:border-emerald-500 text-emerald-700 hover:text-white text-xs font-semibold transition">Abrir Análisis IA →</a>
         </div>
         <div>
           <label class="text-xs text-stone-400">Modelo DeepSeek para Análisis IA</label>
@@ -275,7 +275,7 @@ export function renderSettingsView(
 
         <div class="flex items-center justify-between gap-3 flex-wrap pt-1">
           <div class="flex items-center gap-2.5 flex-wrap">
-            <button type="button" id="btn-test-handoff-alert" class="px-3.5 py-2 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-700 text-xs font-semibold text-stone-100 cursor-pointer transition">
+            <button type="button" id="btn-test-handoff-alert" class="px-3.5 py-2 rounded-lg bg-orange-600/15 hover:bg-orange-600 border border-orange-500/40 hover:border-orange-500 text-xs font-semibold text-orange-700 hover:text-white cursor-pointer transition">
               Enviar alerta de prueba
             </button>
             <span id="handoff-test-result" class="text-xs text-stone-400"></span>

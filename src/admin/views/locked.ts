@@ -20,9 +20,6 @@ export function renderPlanLockedBody(section: string, plan: PlanId): string {
   const badgeCls = isPlus
     ? "bg-[#00d9ff]/20 text-[#5ceeff] border-[#00d9ff]/40"
     : "bg-orange-500/20 text-orange-300 border-orange-500/40";
-  const accentCls = isPlus
-    ? "from-[#00d9ff]/15 via-stone-900 to-stone-900"
-    : "from-orange-500/15 via-stone-900 to-stone-900";
 
   return `
     <div class="relative overflow-hidden rounded-2xl">
@@ -49,7 +46,7 @@ export function renderPlanLockedBody(section: string, plan: PlanId): string {
       </div>
 
       <div class="absolute inset-0 flex items-start justify-center px-3 pt-6 sm:pt-12">
-        <div class="relative w-full max-w-md bg-gradient-to-b ${accentCls} border border-stone-700 rounded-2xl p-6 text-center space-y-3 shadow-2xl backdrop-blur-sm">
+        <div class="relative w-full max-w-md bg-stone-900 border border-stone-700 rounded-2xl p-6 text-center space-y-3 shadow-xl">
           <button type="button" title="Cerrar y volver" aria-label="Cerrar"
             onclick="if (history.length > 1) history.back(); else window.location.href='/admin/overview';"
             class="absolute top-3 right-3 inline-flex items-center justify-center w-8 h-8 rounded-lg bg-stone-950/80 border border-stone-700 text-stone-400 hover:text-stone-100 hover:border-stone-500 cursor-pointer transition">

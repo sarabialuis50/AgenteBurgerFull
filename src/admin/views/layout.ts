@@ -99,22 +99,175 @@ const BASE_STYLE = `<style>
   html, body {
     margin: 0;
     padding: 0;
-    background-color: #0c0a09;
-    color: #f5f5f4;
+    background-color: #ffffff;
+    color: #1c1917;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-  a { color: inherit; text-decoration: none; }
+  a { text-decoration: none; }
+  @layer base {
+    a { color: inherit; }
+  }
   button, input, select, textarea { font-family: inherit; }
-  input, select, textarea {
+  #admin-sidebar {
     color: #f5f5f4;
-    background-color: #0c0a09;
+  }
+  #admin-shell input, #admin-shell select, #admin-shell textarea {
+    color: #1c1917;
+    background-color: #ffffff;
+  }
+  #admin-shell ::placeholder {
+    color: #78716c;
   }
   table { border-collapse: collapse; width: 100%; }
   ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-track { background: #1c1917; }
-  ::-webkit-scrollbar-thumb { background: #44403c; border-radius: 4px; }
+  ::-webkit-scrollbar-track { background: #f5f5f4; }
+  ::-webkit-scrollbar-thumb { background: #d6d3d1; border-radius: 4px; }
   ::-webkit-scrollbar-thumb:hover { background: #ea580c; }
+
+  /* Tema claro en contenido principal (barra lateral izquierda se mantiene oscura) */
+  #admin-shell {
+    background-color: #f8f9fa;
+    color: #1c1917;
+  }
+  #admin-header {
+    background-color: rgba(255, 255, 255, 0.94);
+    border-color: #e7e5e4;
+  }
+  #admin-sidebar-toggle-floating {
+    background-color: #ffffff;
+    border-color: #e7e5e4;
+    color: #44403c;
+  }
+
+  #admin-shell .bg-stone-950,
+  #admin-shell .bg-stone-950\\/90,
+  #admin-shell .bg-stone-950\\/80,
+  #admin-shell .bg-stone-950\\/70,
+  #admin-shell .bg-stone-950\\/60,
+  #admin-shell .bg-stone-950\\/40 {
+    background-color: #f5f5f4;
+  }
+  #admin-shell .bg-stone-900,
+  #admin-shell .bg-stone-900\\/95,
+  #admin-shell .bg-stone-900\\/90,
+  #admin-shell .bg-stone-900\\/60,
+  #admin-shell .bg-stone-900\\/50,
+  #admin-toast-container .bg-stone-900 {
+    background-color: #ffffff;
+  }
+  #admin-shell .bg-stone-800,
+  #admin-shell .bg-stone-800\\/80,
+  #admin-shell .bg-stone-800\\/70,
+  #admin-shell .bg-stone-800\\/60,
+  #admin-shell .bg-stone-800\\/40,
+  #admin-shell .bg-stone-800\\/30,
+  #admin-toast-container .bg-stone-800 {
+    background-color: #e7e5e4;
+  }
+  #admin-shell .bg-stone-700,
+  #admin-shell .bg-stone-700\\/40 {
+    background-color: #e7e5e4;
+  }
+  #admin-shell .to-stone-900 {
+    --tw-gradient-to: #ffffff;
+  }
+  #admin-shell .via-stone-900 {
+    --tw-gradient-via: #ffffff;
+  }
+
+  #admin-shell .border-stone-800,
+  #admin-shell .border-stone-800\\/80,
+  #admin-shell .border-stone-800\\/70,
+  #admin-shell .border-stone-800\\/60,
+  #admin-toast-container .border-stone-800 {
+    border-color: #e7e5e4;
+  }
+  #admin-shell .border-stone-700,
+  #admin-shell .border-stone-700\\/70,
+  #admin-toast-container .border-stone-700 {
+    border-color: #d6d3d1;
+  }
+  #admin-shell .border-stone-600,
+  #admin-shell .border-stone-600\\/40 {
+    border-color: #a8a29e;
+  }
+  #admin-shell .border-white\\/75 {
+    border-color: #d6d3d1;
+  }
+  #admin-shell .divide-stone-800\\/80 > :not(:last-child),
+  #admin-shell .divide-stone-800\\/70 > :not(:last-child) {
+    border-color: #e7e5e4;
+  }
+
+  #admin-shell .text-stone-100,
+  #admin-toast-container .text-stone-100 {
+    color: #1c1917;
+  }
+  #admin-shell .text-stone-200,
+  #admin-toast-container .text-stone-200 {
+    color: #292524;
+  }
+  #admin-shell .text-stone-300,
+  #admin-toast-container .text-stone-300 {
+    color: #44403c;
+  }
+  #admin-shell .text-stone-400,
+  #admin-toast-container .text-stone-400 {
+    color: #57534e;
+  }
+  #admin-shell .text-stone-500 {
+    color: #78716c;
+  }
+
+  /* Contraste legible de textos de acento sobre fondo claro */
+  #admin-shell .text-orange-200,
+  #admin-shell .text-orange-300,
+  #admin-shell .text-orange-400 { color: #c2410c; }
+  #admin-shell .text-emerald-200,
+  #admin-shell .text-emerald-300,
+  #admin-shell .text-emerald-400 { color: #047857; }
+  #admin-shell .text-amber-200,
+  #admin-shell .text-amber-300,
+  #admin-shell .text-amber-400 { color: #b45309; }
+  #admin-shell .text-sky-200,
+  #admin-shell .text-sky-300,
+  #admin-shell .text-sky-400 { color: #0369a1; }
+  #admin-shell .text-rose-200,
+  #admin-shell .text-rose-300,
+  #admin-shell .text-rose-400 { color: #be123c; }
+  #admin-shell .text-indigo-200,
+  #admin-shell .text-indigo-300,
+  #admin-shell .text-indigo-400 { color: #4338ca; }
+  #admin-shell .text-violet-200,
+  #admin-shell .text-violet-300,
+  #admin-shell .text-violet-400 { color: #6d28d9; }
+  #admin-shell .text-blue-200,
+  #admin-shell .text-blue-300,
+  #admin-shell .text-blue-400 { color: #1d4ed8; }
+  #admin-shell .text-purple-200,
+  #admin-shell .text-purple-300,
+  #admin-shell .text-purple-400 { color: #7e22ce; }
+  #admin-shell .text-cyan-200,
+  #admin-shell .text-cyan-300,
+  #admin-shell .text-cyan-400 { color: #0e7490; }
+
+  #admin-shell .hover\\:bg-stone-800:hover,
+  #admin-shell .hover\\:bg-stone-800\\/60:hover,
+  #admin-shell .hover\\:bg-stone-800\\/50:hover,
+  #admin-shell .hover\\:bg-stone-700:hover {
+    background-color: #e7e5e4;
+  }
+  #admin-shell .hover\\:text-stone-100:hover,
+  #admin-shell .hover\\:text-stone-200:hover {
+    color: #1c1917;
+  }
+  #admin-shell .hover\\:border-stone-700:hover {
+    border-color: #a8a29e;
+  }
+  #admin-shell .hover\\:text-emerald-200:hover {
+    color: #065f46;
+  }
 
   #admin-shell { transition: padding-left .18s ease; }
   #admin-sidebar { transition: width .18s ease; }
@@ -236,16 +389,21 @@ export function renderAdminLayout(opts: {
 
   const refreshTab = String(opts.activeTab);
   const showRefreshBtn =
-    (refreshTab === "orders" || refreshTab === "tables" || refreshTab === "reservations") &&
+    (refreshTab === "orders" ||
+      refreshTab === "conversations" ||
+      refreshTab === "tables" ||
+      refreshTab === "reservations") &&
     planAllows(refreshTab);
   const refreshTitle =
     refreshTab === "orders"
       ? "Actualizar estado de pedidos"
-      : refreshTab === "tables"
-        ? "Actualizar mesas"
-        : refreshTab === "reservations"
-          ? "Actualizar reservas"
-          : "Actualizar";
+      : refreshTab === "conversations"
+        ? "Actualizar chats"
+        : refreshTab === "tables"
+          ? "Actualizar mesas"
+          : refreshTab === "reservations"
+            ? "Actualizar reservas"
+            : "Actualizar";
   const ordersRefreshBtnHtml = showRefreshBtn
     ? `<button type="button" id="admin-orders-refresh-btn" data-rerun-scripts="${refreshTab === "orders" ? "0" : "1"}" title="${refreshTitle}"
           class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-stone-900 border border-stone-800 hover:border-orange-500/60 text-stone-300 hover:text-orange-300 cursor-pointer transition">

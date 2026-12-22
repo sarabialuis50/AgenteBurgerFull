@@ -130,7 +130,7 @@ export function renderImprovementsView(opts: {
         <p class="text-sm text-stone-400 mt-1">Tu bot detecta qué le falta y te lo propone con evidencia. Todo se aplica sin tocar código y es reversible.</p>
       </div>
       <form method="POST" action="/admin/improvements/scan">
-        <button class="px-4 py-2 rounded-lg bg-orange-600 hover:bg-orange-500 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer transition">
+        <button class="px-4 py-2 rounded-lg bg-orange-600/15 hover:bg-orange-600 border border-orange-500/40 hover:border-orange-500 text-xs font-semibold text-orange-700 hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition">
           <i data-lucide="wand-sparkles" class="w-3.5 h-3.5"></i>
           <span>Buscar mejoras ahora</span>
         </button>
@@ -157,7 +157,7 @@ export function renderImprovementsView(opts: {
         <button class="px-4 py-2 rounded-lg text-xs font-semibold border cursor-pointer transition ${
           isCopilot
             ? "bg-stone-800 hover:bg-stone-700 text-stone-200 border-stone-700"
-            : "bg-orange-600 hover:bg-orange-500 text-white border-orange-500"
+            : "bg-orange-600/15 hover:bg-orange-600 text-orange-700 hover:text-white border-orange-500/40 hover:border-orange-500"
         }">
           ${isCopilot ? "Volver a manual" : "Activar copiloto"}
         </button>

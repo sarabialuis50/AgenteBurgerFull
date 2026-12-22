@@ -338,7 +338,7 @@ export function renderAgentSettingsView(cfg: RestaurantConfig, saved = false): s
       </section>
 
       <div class="flex justify-start">
-        <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-sm font-semibold text-white cursor-pointer">
+        <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-orange-600/15 hover:bg-orange-600 border border-orange-500/40 hover:border-orange-500 text-sm font-semibold text-orange-700 hover:text-white cursor-pointer transition">
           <i data-lucide="check" class="w-4 h-4"></i>
           <span>Guardar cambios</span>
         </button>
